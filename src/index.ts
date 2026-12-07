@@ -577,6 +577,24 @@ const fileTypeConfigs: IFileTypeConfig[] = [
     group: 'enableConfigIcons'
   },
   {
+    pattern: '^\\.npmignore$',
+    extensions: [],
+    iconName: 'file-type-npm',
+    group: 'enableConfigIcons'
+  },
+  {
+    pattern: '^\\.eslintcache$',
+    extensions: [],
+    iconName: 'file-type-eslint',
+    group: 'enableConfigIcons'
+  },
+  {
+    pattern: '^\\.stylelintcache$',
+    extensions: [],
+    iconName: 'file-type-stylelint',
+    group: 'enableConfigIcons'
+  },
+  {
     pattern: '^tsconfig\\..+$',
     extensions: [],
     iconName: 'file-type-tsconfig-official',

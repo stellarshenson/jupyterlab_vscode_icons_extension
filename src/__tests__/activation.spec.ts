@@ -122,6 +122,28 @@ describe('activate without the optional services', () => {
     expect(bare[0].mimeTypes).toEqual(['text/plain']);
   });
 
+  // ACC-ICONS-87: three tool dotfiles take their tool's icon, one type each.
+  it('maps .npmignore, .eslintcache and .stylelintcache to their tool icons', () => {
+    const { app, registry } = fakeApp();
+    plugin.activate!(app, null, null);
+    const types = registry.types as Array<{
+      name: string;
+      pattern?: string;
+      icon?: { name: string };
+    }>;
+    const owners = (file: string) =>
+      types
+        .filter(t => t.pattern && new RegExp(t.pattern).test(file))
+        .map(t => `${t.name} ${t.icon!.name}`);
+    expect(
+      ['.npmignore', '.eslintcache', '.stylelintcache'].map(owners)
+    ).toEqual([
+      ['vscode-file-type-npm vscode-icons:file-type-npm'],
+      ['vscode-file-type-eslint vscode-icons:file-type-eslint'],
+      ['vscode-file-type-stylelint vscode-icons:file-type-stylelint']
+    ]);
+  });
+
   // ACC-ICONS-36: an Arduino sketch is C++ source.
   it('maps .ino to the C++ file type', () => {
     const { app, registry } = fakeApp();

@@ -134,20 +134,35 @@ Which file gets which vscode-icons glyph in the file browser
   - log: 2026-11-18T11:09:11Z @kj amended text "A directory below the server root that is a mount point carries executable and symlink flags in its listing, so @volumes rows show the play and link badges; a path that leaves the root through a symlink stays unannotated; handlers.py:17-23" -> "A directory below the server root carries executable and symlink flags in its listing, symlinked directories included, so @volumes rows show the play and link badges; a path lexically outside the root stays unannotated; handlers.py:17-23"
   - log: 2026-11-18T12:09:12Z @kj edited test "pytest handlers case: the @volumes listing carries executable flags and a symlink escape does not" -> "pytest handlers case: the @volumes listing carries executable flags; a path lexically outside the root stays unannotated"
   - log: 2026-11-18T12:09:12Z @kj closed
-- [ ] `ACC-ICONS-84-RELOAD-WRAPPER` **Platform reload replaces the badge wrapper** - HIGH; a platform reload loads the changed listing code into the running server; the wrapper a previous load installed is replaced, including the boolean marker 1.2.46 left, so no restart is needed
+- [x] `ACC-ICONS-84-RELOAD-WRAPPER` **Platform reload replaces the badge wrapper** - HIGH; a platform reload loads the changed listing code into the running server; the wrapper a previous load installed is replaced, including the boolean marker 1.2.46 left, so no restart is needed
+  - evidence: second load replaces the wrapper and migrates the 1.2.46 marker; pytest 32 passed; reload-jupyterlab re-added the extension in place and the live @volumes listing carries executable true
   - test: unit: a second load replaces the wrapper and migrates the 1.2.46 marker; live: reload, then agentmsg.py shows the play glyph
   - test-tags: UNIT
   - mechanism: 2026-11-18T12:47:40Z @kj handlers._flag_listed_entries restores the original get before wrapping again and records the original and the wrapper on the contents manager
   - log: 2026-11-18T12:47:40Z @kj added
-- [ ] `ACC-ICONS-85-GLYPH-TEST` **Functional test asserts the play glyph** - MEDIUM; a functional test asserts the play glyph renders in the file browser on an executable file reached through a symlinked directory below the server root
+  - log: 2026-11-18T14:18:29Z @kj closed
+- [x] `ACC-ICONS-85-GLYPH-TEST` **Functional test asserts the play glyph** - MEDIUM; a functional test asserts the play glyph renders in the file browser on an executable file reached through a symlinked directory below the server root
+  - evidence: ui-tests/tests/exec-badge-symlinked-dir.spec.ts asserts img.vscode-exec-badge alt Executable; three runs passed, red against the pre-fix handler, full Galata 126/126
   - test: Galata spec asserts the vscode-exec-badge element on the executable row
   - test-tags: FUNCTIONAL
   - mechanism: 2026-11-18T12:47:40Z @kj the spec seeds a root with an executable behind a symlink to an outside directory, opens the folder in the browser and reads the row badge
   - log: 2026-11-18T12:47:40Z @kj added
-- [ ] `ACC-ICONS-86-LIVE-GLYPH` **Running lab shows the play glyph after a reload** - MEDIUM; after a platform reload the running lab file browser shows the play glyph on agentmsg.py at @volumes/shared/hackathon-delaval/agentic-messages
+  - log: 2026-11-18T14:18:29Z @kj closed
+- [x] `ACC-ICONS-86-LIVE-GLYPH` **Running lab shows the play glyph after a reload** - MEDIUM; after a platform reload the running lab file browser shows the play glyph on agentmsg.py at @volumes/shared/hackathon-delaval/agentic-messages
+  - evidence: after the reload the running lab renders img.vscode-exec-badge alt Executable on agentmsg.py; screenshot logs/reload-wrapper-live-glyph.png
   - test: live: reload, then read the badge element in the running lab
   - test-tags: MANUAL
   - log: 2026-11-18T12:47:41Z @kj added
+  - log: 2026-11-18T14:18:29Z @kj closed
+- [x] `ACC-ICONS-87-DOTFILE-ICONS` **Tool dot-files show their tool icons** - MEDIUM; with config icons on, the file browser shows the npm icon on .npmignore, the ESLint icon on .eslintcache and the Stylelint icon on .stylelintcache - light grey on dark themes and #212121 on light themes, where the light grey measured 1.07:1 on the dimmed row (owner decision 2026-12-07, the .mcp.json precedent DEF-COLOUR-21-HAND-GLYPHS)
+  - evidence: make test jest 231/231 pytest 38/38, lint clean, full Galata 128/128 incl. file-browser-icons dotfile ownership test and mcp-contrast Stylelint 3:1 test (red-proven), adversarial review round 3 SHIP; logs/dotfile-icons-light-full-*.log, diff pin 59c8316e
+  - test: Galata spec reads the file type of each of the three rows and measures the rendered Stylelint ink against its row at 3:1 or more on a light theme; unit test resolves each name to its icon
+  - test-tags: UNIT, FUNCTIONAL
+  - mechanism: 2026-12-07T11:53:09Z @kj three enableConfigIcons pattern entries in src/index.ts map the names to file-type-npm, file-type-eslint and file-type-stylelint; .npmignore takes the vscode-file-type-npm file type, so the npm dimming filter applies
+  - log: 2026-12-07T11:53:09Z @kj added
+  - log: 2026-12-07T12:26:23Z @kj edited text "with config icons on, the file browser shows the npm icon on .npmignore, the ESLint icon on .eslintcache and the light grey Stylelint icon on .stylelintcache, as adopted from the mockup" -> "with config icons on, the file browser shows the npm icon on .npmignore, the ESLint icon on .eslintcache and the Stylelint icon on .stylelintcache - light grey on dark themes and #212121 on light themes, where the light grey measured 1.07:1 on the dimmed row (owner decision 2026-12-07, the .mcp.json precedent DEF-COLOUR-21)"; test "Galata spec reads the icon of each of the three rows; unit test resolves each name to its icon" -> "Galata spec reads the file type of each of the three rows and measures the rendered Stylelint ink against its row at 3:1 or more on a light theme; unit test resolves each name to its icon"; reason: review round found the adopted light grey Stylelint icon cannot be seen on light themes; owner chose a dark fill on light themes only
+  - log: 2026-12-07T12:26:30Z @kj edited text "with config icons on, the file browser shows the npm icon on .npmignore, the ESLint icon on .eslintcache and the Stylelint icon on .stylelintcache - light grey on dark themes and #212121 on light themes, where the light grey measured 1.07:1 on the dimmed row (owner decision 2026-12-07, the .mcp.json precedent DEF-COLOUR-21)" -> "with config icons on, the file browser shows the npm icon on .npmignore, the ESLint icon on .eslintcache and the Stylelint icon on .stylelintcache - light grey on dark themes and #212121 on light themes, where the light grey measured 1.07:1 on the dimmed row (owner decision 2026-12-07, the .mcp.json precedent DEF-COLOUR-21-HAND-GLYPHS)"; reason: full id for the precedent reference
+  - log: 2026-12-07T13:22:53Z @kj closed
 
 ## Settings and icon groups `CONFIG`
 

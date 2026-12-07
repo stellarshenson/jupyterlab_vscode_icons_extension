@@ -2,6 +2,13 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## [1.2.48] - 2026-12-07
+
+### Added
+
+- With config icons on, `.npmignore` shows the npm icon, `.eslintcache` the ESLint icon and `.stylelintcache` the Stylelint icon in the file browser
+- On light themes the Stylelint icon is drawn #212121 on its dimmed row and white on a selected row, so it reaches 3:1 contrast; dark themes keep the light grey artwork
+
 ## [1.2.47] - 2026-11-18
 
 ### Fixed

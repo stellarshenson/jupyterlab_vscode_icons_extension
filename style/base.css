@@ -78,6 +78,35 @@ body[data-jp-theme-light='true'] .mcp-glyph {
   fill: #fff;
 }
 
+/* Stylelint icon - theme-aware, ACC-ICONS-87 owner decision O1.
+   The artwork is #cfcfcf, and .stylelintcache is a dotfile dimmed to 55%: it
+   reads 1.07:1 on Galaxa Light Steel and 1.27:1 on JupyterLab Light, where the
+   icon cannot be seen. The owner chose #212121 on light themes, as .mcp-glyph
+   above; dark themes keep the artwork (3.46:1 on Galaxa Dark Steel). */
+body[data-jp-theme-light='true']
+  .jp-DirListing-item
+  svg[data-icon='vscode-icons:file-type-stylelint']
+  path {
+  fill: #212121;
+}
+
+/* Selected on a light theme: the dimmed band and the #212121 ink read 1.59:1
+   on Galaxa Light Steel, so the row gets the MCP remedy above - the full band
+   and white ink. */
+body[data-jp-theme-light='true']
+  .jp-DirListing-item[data-is-dot].jp-mod-selected:has(
+    svg[data-icon='vscode-icons:file-type-stylelint']
+  ) {
+  opacity: 1 !important;
+}
+
+body[data-jp-theme-light='true']
+  .jp-DirListing-item.jp-mod-selected
+  svg[data-icon='vscode-icons:file-type-stylelint']
+  path {
+  fill: #fff;
+}
+
 /* JupyterLab reserves a 16px icon box plus a 4px margin on every tab, so a
    tab without an icon (a jupyter-server-proxy page, for example) shows its
    label indented. An icon-less slot is empty and carries only Lumino's class

@@ -367,6 +367,46 @@ test.describe('icon ownership', () => {
     expect(types['plain.md']).not.toBe('vscode-claude-md');
   });
 
+  // ACC-ICONS-87: three tool dotfiles take their tool's icon. Dotfiles are
+  // hidden by default, so the listing shows hidden files first.
+  test('npm, ESLint and Stylelint dotfiles take their tool icons', async ({
+    page,
+    tmpPath
+  }) => {
+    const expected: Record<string, string> = {
+      '.npmignore': 'vscode-file-type-npm',
+      '.eslintcache': 'vscode-file-type-eslint',
+      '.stylelintcache': 'vscode-file-type-stylelint'
+    };
+    for (const name of Object.keys(expected)) {
+      await page.contents.uploadContent('x', 'text', `${tmpPath}/${name}`);
+    }
+    await page.evaluate(async () => {
+      const commands = (window as any).jupyterapp.commands;
+      if (!commands.isToggled('filebrowser:toggle-hidden-files')) {
+        await commands.execute('filebrowser:toggle-hidden-files');
+      }
+    });
+    await page.filebrowser.openDirectory(tmpPath);
+    await page.waitForFunction(
+      names =>
+        names.every(name =>
+          [...document.querySelectorAll('.jp-DirListing-itemText')].some(
+            n => n.textContent!.trim() === name
+          )
+        ),
+      Object.keys(expected),
+      { timeout: 30000 }
+    );
+    await settleIcons(page);
+    const types = await rowFileTypes(page);
+    const actual: Record<string, string> = {};
+    for (const name of Object.keys(expected)) {
+      actual[name] = types[name];
+    }
+    expect(actual).toEqual(expected);
+  });
+
   // DEF-ICONS-49: CHANGELOG.md is a markdown file. It takes the markdown
   // mime type and lab's markdown glyph, as RELEASE.md does; only the bare
   // CHANGELOG keeps the text-page glyph.

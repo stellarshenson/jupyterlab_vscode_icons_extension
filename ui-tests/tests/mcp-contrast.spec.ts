@@ -3,8 +3,8 @@ import { expect, test } from '@jupyterlab/galata';
 // Measure the rendered SVG ink against its actual row background, compositing
 // both through every ancestor's opacity. A flat fill/background comparison
 // misses the dotfile rule, which dims the entire selection band as well.
-const renderedContrast = (row: any) =>
-  row.evaluate((item: HTMLElement) => {
+const renderedContrast = (row: any, selector = '.mcp-glyph') =>
+  row.evaluate((item: HTMLElement, selector: string) => {
     type Pixel = [number, number, number, number];
     const rgba = (value: string): Pixel => {
       const channels = value.match(/[\d.]+/g)!.map(Number);
@@ -30,7 +30,7 @@ const renderedContrast = (row: any) =>
           c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
         return sum + linear * [0.2126, 0.7152, 0.0722][index];
       }, 0);
-    const glyphs = [...item.querySelectorAll('.mcp-glyph')];
+    const glyphs = [...item.querySelectorAll(selector)];
     const ratios = glyphs.map(glyph => {
       let ink = rgba(getComputedStyle(glyph).fill);
       ink[3] *= Number(getComputedStyle(glyph).fillOpacity);
@@ -68,7 +68,7 @@ const renderedContrast = (row: any) =>
         return glyph.getBoundingClientRect().width > 0;
       })
     };
-  });
+  }, selector);
 
 test('MCP dotfile ink clears 3:1 on both panels and selection bands', async ({
   page,
@@ -130,4 +130,68 @@ test('MCP dotfile ink clears 3:1 on both panels and selection bands', async ({
       }
     }
   }
+});
+
+// ACC-ICONS-87, owner decision O1: the light grey Stylelint artwork takes
+// #212121 on light themes, and the dark theme keeps the artwork.
+test('Stylelint dotfile ink clears 3:1 on the light panel and selection band', async ({
+  page,
+  tmpPath
+}) => {
+  await page.contents.uploadContent('x', 'text', `${tmpPath}/.stylelintcache`);
+  await page.contents.uploadContent(
+    'ordinary',
+    'text',
+    `${tmpPath}/ordinary.txt`
+  );
+  await page.evaluate(async () => {
+    const commands = (window as any).jupyterapp.commands;
+    if (!commands.isToggled('filebrowser:toggle-hidden-files')) {
+      await commands.execute('filebrowser:toggle-hidden-files');
+    }
+  });
+  await page.filebrowser.openDirectory(tmpPath);
+  const lint = page.locator('.jp-DirListing-item').filter({
+    has: page.locator('.jp-DirListing-itemText', {
+      hasText: /^\.stylelintcache$/
+    })
+  });
+  const ordinary = page.locator('.jp-DirListing-item').filter({
+    has: page.locator('.jp-DirListing-itemText', { hasText: /^ordinary\.txt$/ })
+  });
+  const glyph = "svg[data-icon='vscode-icons:file-type-stylelint'] path";
+  await expect(lint.locator(glyph)).toHaveCount(1, { timeout: 30000 });
+  await expect(lint).toHaveAttribute('data-is-dot', /.*/);
+
+  await page.theme.setTheme('JupyterLab Light');
+  await expect(page.locator('body')).toHaveAttribute(
+    'data-jp-theme-light',
+    'true'
+  );
+  for (const selected of [false, true]) {
+    await (selected ? lint : ordinary).click();
+    await page.mouse.move(0, 0);
+    await expect
+      .poll(async () => (await renderedContrast(lint, glyph)).opacity)
+      .toBe(selected ? 1 : 0.55);
+    const actual = await renderedContrast(lint, glyph);
+    expect(actual.visible, `selected=${selected}`).toBe(true);
+    expect(
+      actual.ratios[0],
+      JSON.stringify({ selected, ...actual })
+    ).toBeGreaterThanOrEqual(3);
+    if (selected) {
+      expect(actual.fills).toEqual(['rgb(255, 255, 255)']);
+    }
+  }
+
+  await page.theme.setTheme('JupyterLab Dark');
+  await expect(page.locator('body')).toHaveAttribute(
+    'data-jp-theme-light',
+    'false'
+  );
+  await ordinary.click();
+  expect((await renderedContrast(lint, glyph)).fills).toEqual([
+    'rgb(207, 207, 207)'
+  ]);
 });
