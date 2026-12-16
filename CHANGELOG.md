@@ -2,6 +2,14 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## [1.2.49] - 2026-12-16
+
+### Fixed
+
+- Reload Page shows in the right-click menu of a tab opened with `workspace-page:open`, reloads the page in that tab's frame without reloading the lab, and keeps the tab's icon and label
+- Reload Page stays off tabs that are not web pages, including a notebook or document tab whose content holds a nested iframe, and icon-less pages keep the globe and the site favicon
+- The integration test setup and CI install `jupyterlab_workspace_manager_extension` and assert it is present, so the workspace-page reload test runs instead of skipping
+
 ## [1.2.48] - 2026-12-07
 
 ### Added

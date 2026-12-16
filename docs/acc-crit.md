@@ -775,13 +775,15 @@ Icons on the dock panel tabs of open documents, matching the file browser
   - test-tags: FUNCTIONAL
   - log: 2026-10-27T19:23:29Z @kj added
   - log: 2026-10-28T11:32:54Z @kj closed: verified in the final gates
-- [x] `ACC-TABS-76-RELOAD-SCOPE` **Reload Page only on web page tabs** - MEDIUM; Reload Page shows only on web page tabs, the tabs that carry the globe or a site favicon. A notebook, file, terminal, console or launcher tab has no Reload Page entry
+- [x] `ACC-TABS-76-RELOAD-SCOPE` **Reload Page only on web page tabs** - MEDIUM; Reload Page shows only on web page tabs: the tabs that carry the globe or a site favicon, and icon-bearing main-area tabs whose direct iframe shows an http(s) page (ACC-TABS-88-WORKSPACE-RELOAD). A notebook, file, terminal, console or launcher tab has no Reload Page entry
   - evidence: Galata 'lists Reload Page only on web page tabs': notebook and terminal tab menus have no Reload Page; verifier probe also editor, HTML viewer, console, launcher; fails when always visible or only disabled; logs/reload-final-galata.log 114/114
   - related: ACC-TABS-59-LOCALPAGE, ACC-TABS-60-REMOTEPAGE, ACC-TABS-74-FAVICON - the tabs that count as web page tabs
+  - related: ACC-TABS-88-WORKSPACE-RELOAD - workspace-page tabs keep their own icon
   - test: right-click a notebook tab and a terminal tab; neither menu lists Reload Page
   - test-tags: FUNCTIONAL
   - log: 2026-10-27T19:23:29Z @kj added
   - log: 2026-10-28T11:32:54Z @kj closed: verified in the final gates
+  - log: 2026-12-16T18:21:57Z @kj amended text "Reload Page shows only on web page tabs, the tabs that carry the globe or a site favicon. A notebook, file, terminal, console or launcher tab has no Reload Page entry" -> "Reload Page shows only on web page tabs: the tabs that carry the globe or a site favicon, and icon-bearing main-area tabs whose direct iframe shows an http(s) page (ACC-TABS-88-WORKSPACE-RELOAD). A notebook, file, terminal, console or launcher tab has no Reload Page entry"
 - [x] `ACC-TABS-77-RELOAD-CURRENT` **Edge: page changed inside the frame** - MEDIUM; A page from the lab's own origin that the user changed by a link inside the frame reloads the page it shows now, not the address the tab opened with
   - evidence: Galata 'reloads the page a same-origin frame shows now': after a link from a.html to b.html, Reload Page requests b.html again and the frame stays on it; logs/reload-final-galata.log 114/114
   - test: open /proxy/<port>/a.html, follow a link to b.html in the frame, choose Reload Page; the frame shows b.html, reloaded
@@ -804,6 +806,15 @@ Icons on the dock panel tabs of open documents, matching the file browser
   - test-tags: FUNCTIONAL
   - log: 2026-10-27T19:23:29Z @kj added
   - log: 2026-10-28T11:32:55Z @kj closed: verified in the final gates
+- [x] `ACC-TABS-88-WORKSPACE-RELOAD` **Reload Page on workspace-page tabs** - MEDIUM; A tab opened by workspace-page:open shows Reload Page in its right-click menu once its page address is set; choosing it reloads the page in that tab's frame and does not reload the lab; the tab keeps its icon and label
+  - evidence: Galata tab-page-icons.spec.ts:641 workspace-page reload and :706 nested iframe tests red-proven and green; verifier 109-check probe PASS; adversarial review SHIP, re-confirm SHIP; make test jest 231, pytest 38, lint clean, full Galata 130/130; logs/workspace-page-reload-*.log, pin 10d3929b
+  - test: open a page with workspace-page:open and an icon; right-click its tab; choose Reload Page; the frame reloads and the tab keeps its icon and label
+  - test-tags: FUNCTIONAL
+  - mechanism: 2026-12-16T18:22:01Z @kj markFramePage records an icon-bearing main-area tab whose direct child iframe shows an http(s) page in framePages without replacing its title.icon; a MutationObserver marks the tab when a same-origin workspace-page:open fetch sets frame.src late
+  - mechanism: 2026-12-16T16:48:53Z @kj markFramePage adds the iframe page tab to framePages without replacing its title.icon, so the existing Reload Page command is visible and reloads its frame
+  - log: 2026-12-16T16:48:53Z @kj added
+  - log: 2026-12-16T18:22:00Z @kj amended text "A tab opened by workspace-page:open shows Reload Page in its right-click menu; choosing it reloads the page in that tab's frame and does not reload the lab; the tab keeps its icon and label" -> "A tab opened by workspace-page:open shows Reload Page in its right-click menu once its page address is set; choosing it reloads the page in that tab's frame and does not reload the lab; the tab keeps its icon and label"
+  - log: 2026-12-16T18:22:01Z @kj closed
 
 ## Symbolic link badges `LINK`
 

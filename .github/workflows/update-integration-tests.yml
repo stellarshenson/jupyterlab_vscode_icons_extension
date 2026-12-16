@@ -42,8 +42,8 @@ jobs:
           jlpm
           python -m pip install .
           # template-sync: keep
-          # Test requirements: the Galata ownership tests need other extensions' file types
-          python -m pip install jupyterlab_zip_extension jupyterlab_terraform_file_type_extension jupyterlab_camunda_modeller_extension jupyterlab_makefile_file_type_extension
+          # Test requirements: the Galata ownership tests need other extensions' file types, and the workspace-page reload test needs the workspace manager
+          python -m pip install jupyterlab_zip_extension jupyterlab_terraform_file_type_extension jupyterlab_camunda_modeller_extension jupyterlab_makefile_file_type_extension jupyterlab_workspace_manager_extension
 
       - uses: jupyterlab/maintainer-tools/.github/actions/update-snapshots@v1
         with:

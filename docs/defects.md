@@ -518,6 +518,13 @@ Icons on the dock panel tabs of open documents
   - log: 2026-11-02T22:26:35Z @kj added
   - log: 2026-11-03T09:35:35Z @kj closed
   - log: 2026-11-03T09:38:45Z @kj amended text "tab-page-icons.spec.ts:583 and :634 fail every run, :766 sometimes: server sees 2 or more GET of a page where the test expects 1, before any Reload Page; a page with side effects would run them twice; cause under investigation; `ui-tests/tests/tab-page-icons.spec.ts`" -> "tab-page-icons.spec.ts:583 and :634 fail every run, :766 sometimes: server sees 2 or more GET of a page where the test expects 1, before any Reload Page; cause: a title fetch by jupyterlab_bookmarks_manager_extension, the frame loads once; fix: the tests count frame loads only; `ui-tests/tests/tab-page-icons.spec.ts`"
+- [x] `DEF-TABS-110-PAGE-RELOAD` **Reload Page missing on workspace-page tabs** - MEDIUM; Right-clicking a workspace-page:open tab shows no Reload Page; a server-proxy:open tab has it; workspace-page tabs set their own title.icon, markFramePage requires an empty icon slot, so framePages never holds them
+  - evidence: Fixed in src/index.ts markFramePage: records icon-bearing direct-iframe page tabs in framePages and watches a late src; Galata tab-page-icons.spec.ts:641 and :706 red-proven; verifier 109-check probe PASS; make test jest 231, pytest 38, lint clean, Galata 130/130; review SHIP; pin 10d3929b
+  - repro: open a page with workspace-page:open and an icon; right-click its tab: Reload Page is absent, while the same page opened by server-proxy:open has it
+  - test-tags: FUNCTIONAL
+  - root-cause: 2026-12-16T16:23:27Z @kj markFramePage in src/index.ts accepts only a widget with no title.icon and an iframe; workspace-page:open gives the tab its own icon, so the widget is never added to framePages and the reload-page command is invisible
+  - log: 2026-12-16T16:23:27Z @kj added
+  - log: 2026-12-16T18:22:03Z @kj closed
 
 ## Icon coverage `ICONS`
 

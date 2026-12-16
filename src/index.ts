@@ -737,9 +737,10 @@ const plugin: JupyterFrontEndPlugin<void> = {
     installTabTooltips(app);
 
     // ACC-TABS-75..79: Reload Page on the menu of a web page tab. A web page
-    // tab is a widget markFramePage gave the globe; it is remembered by widget,
-    // so it stays one after the favicon swap, a rename or a move to another
-    // pane, while its title.icon no longer tells it apart.
+    // tab is a widget markFramePage recorded, whether it filled the icon slot
+    // with the globe or kept an icon another extension set; it is remembered
+    // by widget, so it stays one after the favicon swap, a rename or a move to
+    // another pane, while its title.icon no longer tells it apart.
     const framePages = new WeakSet<Widget>();
     const clickedFramePage = (): Widget | undefined => {
       const id = app.contextMenuHitTest(
@@ -2282,24 +2283,47 @@ const plugin: JupyterFrontEndPlugin<void> = {
       };
 
       // jupyter-server-proxy and the proxy launcher open their pages with no
-      // tab icon. Only an empty slot is filled; any icon already set, this
+      // tab icon, and only an empty slot is filled; any icon already set, this
       // extension's included, is left alone. The shell adds jp-Icon to every
-      // main-area iconClass, so that class alone is no icon.
+      // main-area iconClass, so that class alone is no icon. A tab whose icon
+      // another extension set is still recorded for Reload Page when the frame
+      // is the widget's own content; an iframe nested in a notebook output or
+      // a rendered document does not make that tab a page tab.
+      const watchedFrames = new WeakSet<HTMLIFrameElement>();
       const markFramePage = (widget: Widget): void => {
-        const frame =
+        const emptyIcon =
           !widget.title.icon &&
           widget.title.iconClass
             .split(' ')
-            .every(name => !name || name === 'jp-Icon')
-            ? widget.node.querySelector('iframe')
-            : null;
-        if (frame) {
-          const kind = pageKindForUrl(frame.src, window.location.origin);
-          if (kind) {
-            widget.title.icon = mirrorView(pageIcons[kind]);
-            framePages.add(widget);
-            void showFavicon(widget, frame, pageIcons[kind].name);
+            .every(name => !name || name === 'jp-Icon');
+        const frame = widget.node.querySelector('iframe');
+        if (!frame || (!emptyIcon && frame.parentElement !== widget.node)) {
+          return;
+        }
+        const kind = pageKindForUrl(frame.src, window.location.origin);
+        if (!kind) {
+          // workspace-page:open sets a same-origin frame's src only after its
+          // fetch resolves, so watch for the address and mark the page then.
+          if (!watchedFrames.has(frame)) {
+            watchedFrames.add(frame);
+            const observer = new MutationObserver(() => {
+              if (pageKindForUrl(frame.src, window.location.origin)) {
+                observer.disconnect();
+                markFramePage(widget);
+              }
+            });
+            observer.observe(frame, {
+              attributes: true,
+              attributeFilter: ['src']
+            });
+            widget.disposed.connect(() => observer.disconnect());
           }
+          return;
+        }
+        framePages.add(widget);
+        if (emptyIcon) {
+          widget.title.icon = mirrorView(pageIcons[kind]);
+          void showFavicon(widget, frame, pageIcons[kind].name);
         }
       };
 

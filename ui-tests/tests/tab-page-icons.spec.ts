@@ -638,6 +638,102 @@ test.describe('web page tab reload', () => {
     }
   });
 
+  test('reloads a workspace-page:open page and keeps its icon and label', async ({
+    page
+  }) => {
+    const installed = await page.evaluate(() =>
+      (window as any).jupyterapp.commands.hasCommand('workspace-page:open')
+    );
+    expect(
+      installed,
+      'the test environment must have jupyterlab_workspace_manager_extension installed'
+    ).toBe(true);
+    let release = (): void => undefined;
+    const held = new Promise<void>(resolve => (release = resolve));
+    const { port, seen } = await startServer({
+      '/': held.then(() => html()),
+      '/icon.svg': {
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="red"/></svg>'
+      }
+    });
+    const url = `/proxy/${port}/`;
+    const icon = `/proxy/${port}/icon.svg`;
+    await page.evaluate(
+      async ([command, args]: [string, any]) => {
+        await (window as any).jupyterapp.commands.execute(command, args);
+      },
+      ['workspace-page:open', { url, title: 'Workspace reload', icon }]
+    );
+    await expect
+      .poll(async () => (await readTab(page, 'Workspace reload')).found)
+      .toBe(true);
+    // The 100 ms debounced mark passes run while the fetch is held, so only
+    // the late-src observer can record the tab once the address arrives.
+    await page.waitForTimeout(500);
+    expect(
+      await tabMenu(page, tabNamed(page, 'Workspace reload'))
+    ).not.toContain('Reload Page');
+    release();
+    const frame = page.frameLocator(`#jp-main-dock-panel iframe[src="${url}"]`);
+    await expect(frame.locator('body')).toHaveText('page');
+    await expect
+      .poll(async () => tabMenu(page, tabNamed(page, 'Workspace reload')))
+      .toContain('Reload Page');
+    const before = await readTab(page, 'Workspace reload');
+    expect(before.icon).toBe(`workspace-page:${icon}`);
+    expect(before.favicon).toBe(icon);
+
+    await page.evaluate(() => ((window as any).reloadMarker = 'kept'));
+    const loads = count(seen, '/');
+
+    await reloadPage(page, 'Workspace reload');
+
+    await expect.poll(() => count(seen, '/')).toBe(loads + 1);
+    await expect(frame.locator('body')).toHaveText('page');
+    // Room for a lab reload the command might set off after the frame's.
+    await page.waitForTimeout(1000);
+    expect(await page.evaluate(() => (window as any).reloadMarker)).toBe(
+      'kept'
+    );
+    expect(count(seen, '/')).toBe(loads + 1);
+    const after = await readTab(page, 'Workspace reload');
+    expect(after.found).toBe(true);
+    expect(after.icon).toBe(before.icon);
+    expect(after.favicon).toBe(before.favicon);
+  });
+
+  test('keeps Reload Page off an icon-bearing tab with a nested iframe', async ({
+    page
+  }) => {
+    const { port } = await startServer({ '/': html() });
+    await page.evaluate((url: string) => {
+      const app = (window as any).jupyterapp;
+      const Widget = Object.getPrototypeOf(
+        app.shell.constructor.prototype
+      ).constructor;
+      const widget = new Widget();
+      widget.id = 'page-nested';
+      widget.title.label = 'Nested page';
+      widget.title.closable = true;
+      widget.title.iconClass = 'jp-own-icon';
+      const wrapper = document.createElement('div');
+      const frame = document.createElement('iframe');
+      frame.src = url;
+      wrapper.appendChild(frame);
+      widget.node.appendChild(wrapper);
+      app.shell.add(widget, 'main');
+    }, `/proxy/${port}/`);
+    await expect
+      .poll(async () => (await readTab(page, 'Nested page')).found)
+      .toBe(true);
+    await page.waitForTimeout(500);
+    const items = await tabMenu(page, tabNamed(page, 'Nested page'));
+    expect(items).toContain('Close Tab');
+    expect(items).not.toContain('Reload Page');
+    expect((await readTab(page, 'Nested page')).icon ?? null).toBeNull();
+  });
+
   test('reloads the page a same-origin frame shows now', async ({ page }) => {
     const { port, seen } = await startServer({
       '/a.html': LINKED,
