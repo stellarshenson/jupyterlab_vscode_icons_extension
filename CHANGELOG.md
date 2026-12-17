@@ -2,6 +2,15 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## [1.2.50] - 2026-12-17
+
+### Fixed
+
+- A folder holding its own `pyproject.toml` or `setup.py` keeps its ordinary folder icon folded and unfolded in the tree browser instead of taking the Python package glyph, unless a manifest in a parent folder or an ancestor src-layout root declares it as a package
+- Python package folders are matched by the path beside the declaring manifest: `.` and `..` package entries no longer mark the project or parent folder, sibling manifests with equal stamps no longer share a cache entry, and quoted or commented manifest text no longer yields wrong names or roots
+- A folder holding a top-level `__init__.py` shows the Python package icon, and a manifest naming a src-layout root through setuptools `where` or `package-dir` marks its package folders, including flat and src dotted names, the nearest ancestor manifest when the listing is inside `src`, and direct child folders of a declared src root discovered without walking deeper
+- The integration test setup and CI install `jupyterlab_advanced_file_browser_extension` and run the tree-browser tests instead of skipping
+
 ## [1.2.49] - 2026-12-16
 
 ### Fixed

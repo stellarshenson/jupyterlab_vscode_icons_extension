@@ -127,8 +127,8 @@ jobs:
         set -eux
         # template-sync: keep
         # Extensions that claim file types with their own icons; the tests
-        # check that this extension's icon wins over theirs, and the workspace-page reload test needs the workspace manager.
-        python -m pip install "jupyterlab>=4.6,<5" jupyterlab_vscode_icons_extension*.whl jupyter-server-proxy jupyterlab_zip_extension jupyterlab_terraform_file_type_extension jupyterlab_camunda_modeller_extension jupyterlab_makefile_file_type_extension jupyterlab_workspace_manager_extension
+        # check that this extension's icon wins over theirs, the workspace-page reload test needs the workspace manager, and the pyproject-folder tree test needs the advanced file browser.
+        python -m pip install "jupyterlab>=4.6,<5" jupyterlab_vscode_icons_extension*.whl jupyter-server-proxy jupyterlab_zip_extension jupyterlab_terraform_file_type_extension jupyterlab_camunda_modeller_extension jupyterlab_makefile_file_type_extension jupyterlab_workspace_manager_extension jupyterlab_advanced_file_browser_extension
 
     - name: Install dependencies
       working-directory: ui-tests

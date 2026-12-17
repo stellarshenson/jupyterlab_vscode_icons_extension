@@ -241,6 +241,41 @@ class MetadataHandlerTests(AsyncHTTPTestCase):
             {'script': True, 'plain': False, 'external-script': True},
         )
 
+    def test_listing_entries_carry_the_module_and_manifest_flags(self):
+        for name in ('plain', 'module', 'tomlproj', 'setupproj', 'both', 'bothsetup'):
+            (self.root / name).mkdir()
+        (self.root / 'module' / '__init__.py').write_text('')
+        (self.root / 'tomlproj' / 'pyproject.toml').write_text('')
+        (self.root / 'setupproj' / 'setup.py').write_text('')
+        (self.root / 'both' / '__init__.py').write_text('')
+        (self.root / 'both' / 'pyproject.toml').write_text('')
+        (self.root / 'bothsetup' / '__init__.py').write_text('')
+        (self.root / 'bothsetup' / 'setup.py').write_text('')
+        for name in ('__init__.py', 'pyproject.toml', 'setup.py'):
+            (self.root / name).write_text('')
+        model = self.manager.get('', type='directory', content=True)
+        flags = {
+            item['name']: (item['pythonModule'], item['hasManifest'])
+            for item in model['content']
+        }
+        self.assertEqual(
+            flags,
+            {
+                'plain': (False, False),
+                'module': (True, False),
+                'tomlproj': (False, True),
+                'setupproj': (False, True),
+                'both': (True, True),
+                'bothsetup': (True, True),
+                '__init__.py': (False, False),
+                'pyproject.toml': (False, False),
+                'setup.py': (False, False),
+            },
+        )
+        self.assertTrue(
+            all(isinstance(flag, bool) for pair in flags.values() for flag in pair)
+        )
+
     def test_listing_flags_follow_visibility_rules(self):
         self.file_and_folder_links()
         (self.root / '.hidden-link').symlink_to('file.txt')
@@ -398,6 +433,17 @@ def test_in_root_symlink_that_stays_inside_is_accepted(tmp_path):
         {'type': 'directory', 'path': 'folder-link', 'content': [{'name': 'inner.txt'}]},
     )
     assert (model['content'][0]['symlink'], model['content'][0]['executable']) == (False, False)
+
+
+def test_directory_facts_are_false_for_a_looping_link(tmp_path):
+    root = tmp_path / 'root'
+    root.mkdir()
+    (root / 'loop').symlink_to('loop')
+    model = _annotate_listing_flags(
+        _local_manager(root),
+        {'type': 'directory', 'path': '', 'content': [{'name': 'loop'}]},
+    )
+    assert (model['content'][0]['pythonModule'], model['content'][0]['hasManifest']) == (False, False)
 
 
 def test_path_lexically_outside_the_root_is_refused(tmp_path):

@@ -31,14 +31,16 @@ def _within_root(path: str, root: str) -> bool:
 
 
 def _annotate_listing_flags(cm, model):
-    """Mark every entry of a directory listing with its link and executable facts.
+    """Mark every entry of a directory listing with its filesystem facts.
 
     The flags ride on the listing the browser already fetches, so no second
     request and no client-side directory knowledge are needed. One scandir
     pass answers for the whole directory: each DirEntry reports whether it is
-    a link from the scan itself, and the executable test costs one stat per
-    entry and one access call per regular file. A link is answered for by the
-    same path rule as the listing that holds it.
+    a link and a directory from the scan itself, the executable test costs one
+    stat per entry and one access call per regular file, and the module and
+    manifest checks add up to three small isfile stats per directory entry
+    (none for file entries). A link is answered for by the same path rule as
+    the listing that holds it.
     """
     if not isinstance(model, dict) or model.get('type') != 'directory':
         return model
@@ -64,14 +66,30 @@ def _annotate_listing_flags(cm, model):
                     and (not is_link or _within_root(entry.path, root))
                     and os.access(entry.path, os.X_OK)
                 )
-                flags[entry.name] = (is_link, executable)
+                python_module = False
+                has_manifest = False
+                try:
+                    if entry.is_dir():
+                        python_module = os.path.isfile(
+                            os.path.join(entry.path, '__init__.py'))
+                        has_manifest = (
+                            os.path.isfile(os.path.join(entry.path, 'pyproject.toml'))
+                            or os.path.isfile(os.path.join(entry.path, 'setup.py'))
+                        )
+                except OSError:
+                    python_module = has_manifest = False
+                flags[entry.name] = (
+                    is_link, executable, python_module, has_manifest)
     except OSError:
         return model
     for entry in entries:
         if isinstance(entry, dict):
-            is_link, executable = flags.get(entry.get('name'), (False, False))
+            is_link, executable, python_module, has_manifest = flags.get(
+                entry.get('name'), (False, False, False, False))
             entry.setdefault('symlink', bool(is_link))
             entry.setdefault('executable', bool(executable))
+            entry.setdefault('pythonModule', bool(python_module))
+            entry.setdefault('hasManifest', bool(has_manifest))
     return model
 
 

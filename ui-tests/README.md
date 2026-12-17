@@ -36,10 +36,10 @@ cd ./ui-tests
 jlpm install
 jlpm playwright install
 cd ..
-python -m pip install jupyterlab_zip_extension jupyterlab_terraform_file_type_extension jupyterlab_camunda_modeller_extension jupyter-server-proxy jupyterlab_workspace_manager_extension
+python -m pip install jupyterlab_zip_extension jupyterlab_terraform_file_type_extension jupyterlab_camunda_modeller_extension jupyter-server-proxy jupyterlab_workspace_manager_extension jupyterlab_advanced_file_browser_extension
 ```
 
-> The last line installs the other extensions the icon ownership tests check against, the workspace manager the workspace-page reload test needs, and jupyter-server-proxy, which the favicon tests load pages through.
+> The last line installs the other extensions the icon ownership tests check against, the workspace manager the workspace-page reload test needs, the advanced file browser the pyproject-folder tree test needs, and jupyter-server-proxy, which the favicon tests load pages through.
 
 3. Execute the [Playwright](https://playwright.dev/docs/intro) tests:
 

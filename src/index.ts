@@ -2,10 +2,11 @@ import {
   JupyterFrontEnd,
   JupyterFrontEndPlugin
 } from '@jupyterlab/application';
-import { URLExt } from '@jupyterlab/coreutils';
+import { PathExt, URLExt } from '@jupyterlab/coreutils';
 import { Contents, ServerConnection } from '@jupyterlab/services';
 import { ISettingRegistry } from '@jupyterlab/settingregistry';
 import { FileBrowserModel, IDefaultFileBrowser } from '@jupyterlab/filebrowser';
+import type { DirListing } from '@jupyterlab/filebrowser';
 import { ITranslator, nullTranslator } from '@jupyterlab/translation';
 import { fileIcon, LabIcon, markdownIcon } from '@jupyterlab/ui-components';
 import type { Widget } from '@lumino/widgets';
@@ -14,7 +15,10 @@ import { needsOutlineOn, recolourForContrast } from './contrast';
 // Loaded eagerly on purpose: activate() registers every mapped file type up
 // front, so the icon map is needed before the application starts.
 import { generateIconSVG, getIconForFile, getIconSVG } from './icons';
-import { parsePyprojectToml, parseSetupPy } from './parsers';
+// Loaded eagerly on purpose: the first listing pass parses manifests before
+// painting, so it must not await a module load.
+// eslint-disable-next-line jupyter/prefer-lazy-imports
+import { parseManifest } from './parsers';
 import { applyJupytext1191Hotfix } from './hotfixes';
 import { mirrorIconForTypes } from './tab-mirror';
 import { ownTypeForName } from './own-file-type';
@@ -156,26 +160,45 @@ interface IIconSettings {
 interface IListedItem extends Contents.IModel {
   symlink?: boolean;
   executable?: boolean;
+  pythonModule?: boolean;
+  hasManifest?: boolean;
 }
 
 /**
- * The package names a manifest contributes to the folder icons.
+ * A manifest the package-folder pass reads: a listing entry or an ancestor
+ * file the probe already fetched, where content is present.
+ */
+interface IManifestFile {
+  name: 'pyproject.toml' | 'setup.py';
+  path: string;
+  last_modified?: string;
+  size?: number;
+  content?: string;
+}
+
+interface IManifestPackages {
+  names: Set<string>;
+  roots: Set<string>;
+}
+
+/**
+ * The package names and roots a manifest contributes to the folder icons.
  *
  * The local parsers are regexes and would take a name out of a pyproject.toml
  * or setup.py that does not parse at all (DEF-ICONS-55). The source already
  * fetched for the directory pass goes to the server's validation route first,
- * and an invalid answer drops every name. A failed call means a frontend-only
- * install with no route to answer, so the local result stands, silently, as it
- * did before. A cacheKey makes the answer stick for one revision of one
- * manifest.
+ * and an invalid answer drops every name and root. A failed call means a
+ * frontend-only install with no route to answer, so the local result stands,
+ * silently, as it did before. A cacheKey makes the answer stick for one
+ * revision of one manifest.
  */
-const manifestVerdicts = new Map<string, Set<string>>();
+const manifestVerdicts = new Map<string, IManifestPackages>();
 
-export async function packageNamesFromManifest(
+async function manifestPackages(
   source: string,
   kind: 'toml' | 'python',
   cacheKey?: string
-): Promise<Set<string>> {
+): Promise<IManifestPackages> {
   // The browser refreshes the listing on its poll, and every refresh re-reads
   // the manifests of the directory, so the same source would otherwise be
   // posted and parsed every few seconds. The key carries the manifest's own
@@ -208,15 +231,21 @@ export async function packageNamesFromManifest(
   } catch {
     // The call failed; the local parse keeps its names.
   }
-  const names = valid
-    ? kind === 'toml'
-      ? parsePyprojectToml(source)
-      : parseSetupPy(source)
-    : new Set<string>();
+  const parsed: IManifestPackages = valid
+    ? parseManifest(source, kind)
+    : { names: new Set<string>(), roots: new Set<string>() };
   if (cacheKey) {
-    manifestVerdicts.set(cacheKey, names);
+    manifestVerdicts.set(cacheKey, parsed);
   }
-  return names;
+  return parsed;
+}
+
+export async function packageNamesFromManifest(
+  source: string,
+  kind: 'toml' | 'python',
+  cacheKey?: string
+): Promise<Set<string>> {
+  return (await manifestPackages(source, kind, cacheKey)).names;
 }
 
 /**
@@ -1445,78 +1474,279 @@ const plugin: JupyterFrontEndPlugin<void> = {
       `;
 
       let metadataGeneration = 0;
-      // The detection for the manifests one listing names, keyed on each
-      // manifest's name, stamp and size in that listing. One refresh emits
-      // `refreshed` three times (onRunningChanged, cd, refresh) and the
-      // observer and startBrowserPass run passes of their own, so the promise
-      // is cached, not its result: every pass over the same listing shares one
-      // fetch per manifest, and while every read succeeds, a poll that finds
-      // the manifests unchanged sends none (DEF-ICONS-69).
-      let pythonPackagesCache: {
+      // The detection for the manifests one listing names and the folders it
+      // lists, keyed on those manifests' paths, stamps and sizes, the ancestor
+      // manifests found for a folder inside a project, and the listed folders
+      // discovery reads. One refresh emits `refreshed` three times
+      // (onRunningChanged, cd, refresh) and the observer and startBrowserPass
+      // run passes of their own, so the promise is cached, not its result:
+      // every pass over the same listing shares one fetch per manifest, and
+      // while every read succeeds, a poll that finds the manifests unchanged
+      // sends none (DEF-ICONS-69).
+      let pythonPackageFoldersCache: {
         key: string;
-        packages: Promise<Set<string>>;
+        folders: Promise<Set<string>>;
       } | null = null;
 
-      // Detect Python packages by parsing pyproject.toml or setup.py
-      const detectPythonPackages = (): Promise<Set<string>> => {
-        const currentPath = defaultFileBrowser?.model.path || '';
+      // Ancestor manifest lookup is cached by the folder path that asked, its
+      // empty answers included, so repeated passes and the 10 s poll's refresh
+      // send no probe. Navigation clears it, so a fresh lookup sees an edit.
+      let ancestorManifestsCache: {
+        path: string;
+        manifests: Promise<IManifestFile[]>;
+      } | null = null;
 
-        // Which manifests exist is read from the full listing the browser
-        // already holds. The widget's model.items() is narrowed by the name
-        // filter, which would hide pyproject.toml and empty the package glyphs,
-        // so the unfiltered base FileBrowserModel.items() is read instead. A
-        // manifest is fetched only when the listing names it, so a folder
-        // without one sends no request (DEF-ICONS-64, DEF-ICONS-69).
-        const manifests: Contents.IModel[] = [];
+      // Probe one manifest in an ancestor folder without listing the folder;
+      // an absent file answers null and a failed read throws so the walk does
+      // not cache it.
+      const manifestInFolder = async (
+        folder: string,
+        name: 'pyproject.toml' | 'setup.py'
+      ): Promise<IManifestFile | null> => {
+        const path = folder ? `${folder}/${name}` : name;
+        try {
+          const file = await app.serviceManager.contents.get(path, {
+            type: 'file',
+            format: 'text',
+            content: true
+          });
+          return {
+            name,
+            path,
+            last_modified: file.last_modified,
+            size: file.size,
+            content: typeof file.content === 'string' ? file.content : ''
+          };
+        } catch (error) {
+          const status =
+            error instanceof ServerConnection.ResponseError
+              ? error.response?.status
+              : undefined;
+          if (
+            status === 404 ||
+            (status === 400 &&
+              /is a directory, not a file/.test(
+                error instanceof Error ? error.message : ''
+              ))
+          ) {
+            return null;
+          }
+          throw error;
+        }
+      };
+
+      // Walk from the current folder's parent up to the contents root and stop
+      // at the nearest ancestor holding a manifest; never above the root. A
+      // readable manifest at a folder is kept when its sibling probe fails, but
+      // the walk then stops without consulting higher ancestors and the failed
+      // answer is not cached, so a repeated pass or refresh probes again
+      // (DEF-ICONS-72).
+      const findAncestorManifests = (
+        currentPath: string
+      ): Promise<IManifestFile[]> => {
+        if (ancestorManifestsCache?.path === currentPath) {
+          return ancestorManifestsCache.manifests;
+        }
+        let failed = false;
+        const manifests = (async (): Promise<IManifestFile[]> => {
+          let folder = PathExt.dirname(currentPath);
+          while (currentPath && folder !== currentPath) {
+            let probeFailed = false;
+            const found = (
+              await Promise.all([
+                manifestInFolder(folder, 'pyproject.toml').catch(() => {
+                  probeFailed = true;
+                  return null;
+                }),
+                manifestInFolder(folder, 'setup.py').catch(() => {
+                  probeFailed = true;
+                  return null;
+                })
+              ])
+            ).filter(
+              (manifest): manifest is IManifestFile => manifest !== null
+            );
+            if (probeFailed) {
+              failed = true;
+              return found;
+            }
+            if (found.length > 0) {
+              return found;
+            }
+            if (!folder) {
+              break;
+            }
+            const parent = PathExt.dirname(folder);
+            if (parent === folder) {
+              break;
+            }
+            folder = parent;
+          }
+          return [];
+        })();
+        ancestorManifestsCache = { path: currentPath, manifests };
+        void manifests.then(() => {
+          if (
+            failed &&
+            ancestorManifestsCache?.path === currentPath &&
+            ancestorManifestsCache.manifests === manifests
+          ) {
+            ancestorManifestsCache = null;
+          }
+        });
+        return manifests;
+      };
+
+      const detectFromManifests = (
+        currentPath: string,
+        allManifests: IManifestFile[],
+        directories: Contents.IModel[]
+      ): Promise<Set<string>> => {
+        const key = [
+          currentPath,
+          ...allManifests.map(manifest =>
+            manifest.content !== undefined
+              ? `${manifest.path}@${manifest.last_modified ?? ''}@${manifest.content.length}`
+              : `${manifest.path}@${manifest.last_modified}@${manifest.size}`
+          ),
+          ...directories.map(
+            item => `${item.path}@${item.last_modified}@${item.size}`
+          )
+        ].join('\n');
+        if (pythonPackageFoldersCache?.key === key) {
+          return pythonPackageFoldersCache.folders;
+        }
+
+        let failed = false;
+        const folders = Promise.all(
+          allManifests.map(async manifest => {
+            const folder = PathExt.dirname(manifest.path);
+            const below = folder ? `${folder}/` : '';
+            try {
+              let content = manifest.content;
+              let lastModified = manifest.last_modified;
+              if (content === undefined) {
+                const file = await app.serviceManager.contents.get(
+                  manifest.path,
+                  { type: 'file', format: 'text', content: true }
+                );
+                content = typeof file.content === 'string' ? file.content : '';
+                lastModified = file.last_modified;
+              }
+              const { names, roots } = await manifestPackages(
+                content,
+                manifest.name === 'pyproject.toml' ? 'toml' : 'python',
+                `${manifest.path}@${lastModified ?? ''}@${content.length}`
+              );
+              const paths = Array.from(names, name =>
+                PathExt.join(folder, name)
+              ).filter(
+                path =>
+                  path !== folder &&
+                  path.startsWith(below) &&
+                  path !== '..' &&
+                  !path.startsWith('../')
+              );
+              const rootPaths = Array.from(roots, root =>
+                root.replace(/\/+$/, '')
+              )
+                .filter(root => root)
+                .map(root => PathExt.join(folder, root))
+                .filter(
+                  path =>
+                    path !== folder &&
+                    path.startsWith(below) &&
+                    path !== '..' &&
+                    !path.startsWith('../')
+                );
+              return { paths, rootPaths };
+            } catch {
+              failed = true;
+              return { paths: [] as string[], rootPaths: [] as string[] };
+            }
+          })
+        ).then(results => {
+          // A failed read drops the whole entry, so the next pass reads every
+          // manifest this listing names again, the readable ones included
+          // (DEF-ICONS-72)
+          if (failed && pythonPackageFoldersCache?.key === key) {
+            pythonPackageFoldersCache = null;
+          }
+          const paths = new Set<string>();
+          const rootPaths = new Set<string>();
+          results.forEach(result => {
+            result.paths.forEach(path => paths.add(path));
+            result.rootPaths.forEach(path => rootPaths.add(path));
+          });
+          if (rootPaths.size > 0) {
+            for (const item of directories) {
+              if (
+                rootPaths.has(PathExt.dirname(item.path)) &&
+                /^[A-Za-z_][A-Za-z0-9_]*$/.test(item.name) &&
+                (item as IListedItem).hasManifest !== true
+              ) {
+                paths.add(item.path);
+              }
+            }
+          }
+          return paths;
+        });
+        pythonPackageFoldersCache = { key, folders };
+        return folders;
+      };
+
+      // Detect the package folders named by pyproject.toml or setup.py as
+      // paths beside the manifest that declares them, plus direct child
+      // folders of a declared root in the current listing.
+      const detectPythonPackages = (): Promise<Set<string>> => {
+        // The tree browser's top folder is the one whose rows are listed; its
+        // current-folder selection can point at a row before navigation does.
+        const currentPath =
+          (defaultFileBrowser?.model as unknown as { topPath?: string })
+            ?.topPath ??
+          defaultFileBrowser?.model.path ??
+          '';
+
+        // Which manifests and folders exist is read from the full listing the
+        // browser already holds. The widget's model.items() is narrowed by the
+        // name filter, which would hide pyproject.toml and empty the package
+        // glyphs, so the unfiltered base FileBrowserModel.items() is read
+        // instead. A manifest is fetched only when the listing names it or an
+        // ancestor lookup finds it, so a folder with only files sends no
+        // manifest request (DEF-ICONS-64, DEF-ICONS-69).
+        const manifests: IManifestFile[] = [];
+        const directories: Contents.IModel[] = [];
         if (defaultFileBrowser) {
           for (const item of FileBrowserModel.prototype.items.call(
             defaultFileBrowser.model
           )) {
             if (item.name === 'pyproject.toml' || item.name === 'setup.py') {
-              manifests.push(item);
+              manifests.push({
+                name: item.name,
+                path: item.path,
+                last_modified: item.last_modified,
+                size: item.size
+              });
+            } else if (item.type === 'directory') {
+              directories.push(item);
             }
           }
         }
-        const key = [
-          currentPath,
-          ...manifests.map(m => `${m.name}@${m.last_modified}@${m.size}`)
-        ].join('\n');
-        if (pythonPackagesCache?.key === key) {
-          return pythonPackagesCache.packages;
+        // Only a manifest in the current folder suppresses the ancestor
+        // lookup; a manifest row inside an unfolded child folder does not.
+        const hasOwnManifest = manifests.some(
+          manifest => PathExt.dirname(manifest.path) === currentPath
+        );
+        if (hasOwnManifest || directories.length === 0) {
+          return detectFromManifests(currentPath, manifests, directories);
         }
-
-        let failed = false;
-        const packages = Promise.all(
-          manifests.map(async manifest => {
-            try {
-              const file = await app.serviceManager.contents.get(
-                manifest.path,
-                { type: 'file', format: 'text', content: true }
-              );
-              const content = file.content as string;
-              return await packageNamesFromManifest(
-                content,
-                manifest.name === 'pyproject.toml' ? 'toml' : 'python',
-                `${manifest.path}@${file.last_modified ?? ''}@${content.length}`
-              );
-            } catch {
-              failed = true;
-              return new Set<string>();
-            }
-          })
-        ).then(sets => {
-          // A failed read drops the whole entry, so the next pass reads every
-          // manifest this listing names again, the readable ones included
-          // (DEF-ICONS-72)
-          if (failed && pythonPackagesCache?.key === key) {
-            pythonPackagesCache = null;
-          }
-          const names = new Set<string>();
-          sets.forEach(set => set.forEach(name => names.add(name)));
-          return names;
-        });
-        pythonPackagesCache = { key, packages };
-        return packages;
+        return findAncestorManifests(currentPath).then(ancestorManifests =>
+          detectFromManifests(
+            currentPath,
+            [...manifests, ...ancestorManifests],
+            directories
+          )
+        );
       };
 
       // Detect executable files from the listing the browser already holds,
@@ -1541,6 +1771,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
       if (defaultFileBrowser) {
         defaultFileBrowser.model.pathChanged.connect(() => {
           ++metadataGeneration;
+          ancestorManifestsCache = null;
         });
         defaultFileBrowser.model.refreshed.connect(() => {
           ++metadataGeneration;
@@ -1632,17 +1863,39 @@ const plugin: JupyterFrontEndPlugin<void> = {
       };
 
       // The pass splits in two because one of its decisions needs the server.
-      // markSpecialFilesPass does the DOM work; `fetched` carries the python
-      // packages once the manifest round-trips have answered and is null on
-      // the pass that runs before them, which clears the python-package marker
-      // so that a reused row cannot carry it. The executable flags ride the
-      // listing, so every pass has them.
+      // markSpecialFilesPass does the DOM work; `fetched` carries the package
+      // folders once the manifest round-trips have answered and is null on
+      // the pass that runs before them, which recomputes module marks from
+      // the listing flags and clears manifest-declared marks until the answer
+      // arrives, so a reused row cannot carry it. The executable flags ride
+      // the listing, so every pass has them; the module and manifest facts
+      // ride the same listing items.
       const markSpecialFilesPass = (fetched: {
-        pythonPackages: Set<string> | null;
+        pythonPackageFolders: Set<string> | null;
         executables: Set<string>;
       }) => {
-        const pythonPackages = fetched.pythonPackages;
+        const pythonPackageFolders = fetched.pythonPackageFolders;
         const executables = fetched.executables;
+
+        // A row node carries no path, so pair the default file browser's rows
+        // with its listing's sorted items in rendered order. With the counts
+        // unequal the pairing is unknown and no row is marked. The paired item
+        // also carries the module and manifest facts.
+        let rowItems: Map<Element, IListedItem> | null = null;
+        if (defaultFileBrowser) {
+          const listing = (
+            defaultFileBrowser as unknown as { listing?: DirListing }
+          ).listing;
+          const rows = Array.from(
+            defaultFileBrowser.node.querySelectorAll('.jp-DirListing-item')
+          );
+          const items = listing ? Array.from(listing.sortedItems()) : [];
+          if (rows.length === items.length) {
+            rowItems = new Map(
+              rows.map((row, i) => [row, items[i] as IListedItem])
+            );
+          }
+        }
 
         // Process ALL items - clear wrong attributes and set correct ones
         const allItems = document.querySelectorAll('.jp-DirListing-item');
@@ -1824,13 +2077,20 @@ const plugin: JupyterFrontEndPlugin<void> = {
               item.removeAttribute('data-venv-folder');
               item.removeAttribute('data-src-folder');
               item.removeAttribute('data-test-folder');
-              // Check if folder name matches a detected Python package
-              if (pythonPackages) {
-                if (pythonPackages.has(name)) {
-                  item.setAttribute('data-python-package', 'true');
-                } else {
-                  item.removeAttribute('data-python-package');
-                }
+              // A folder is a package at a path a manifest declares, or when
+              // it is a Python module (holds __init__.py) and is not a project
+              // folder itself (holds a manifest). A parent declaration wins
+              // over the folder's own manifest (ACC-PYPKG-89, ACC-PYPKG-90).
+              const rowItem = rowItems?.get(item);
+              const rowPath = rowItem?.path;
+              if (
+                rowPath !== undefined &&
+                ((pythonPackageFolders !== null &&
+                  pythonPackageFolders.has(rowPath)) ||
+                  (rowItem?.pythonModule === true &&
+                    rowItem?.hasManifest !== true))
+              ) {
+                item.setAttribute('data-python-package', 'true');
               } else {
                 item.removeAttribute('data-python-package');
               }
@@ -1855,7 +2115,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
         // the whole fix (DEF-ICONS-42).
         const pathAtEntry = defaultFileBrowser?.model.path;
         const generation = metadataGeneration;
-        const pythonPackages = await detectPythonPackages();
+        const pythonPackageFolders = await detectPythonPackages();
         if (
           defaultFileBrowser?.model.path !== pathAtEntry ||
           generation !== metadataGeneration
@@ -1866,7 +2126,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
         // from the model in hand, so only the manifest round-trips above can
         // pair two directories' answers.
         const executables = detectExecutables();
-        markSpecialFilesPass({ pythonPackages, executables });
+        markSpecialFilesPass({ pythonPackageFolders, executables });
       };
 
       // Watch for changes in the file browser.
@@ -1912,7 +2172,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
         // and 717 ms with 150 ms of latency, because the attribute reset sat
         // behind two server round-trips it does not need (DEF-ICONS-31-1).
         markSpecialFilesPass({
-          pythonPackages: null,
+          pythonPackageFolders: null,
           executables: detectExecutables()
         });
         markRowIcons();

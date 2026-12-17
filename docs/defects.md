@@ -902,6 +902,23 @@ Which file gets which glyph in the file browser and on tabs
   - root-cause: 2026-11-18T12:45:35Z @kj _flag_listed_entries stores True on the contents manager and returns early while it is set (handlers.py:88); the reload re-runs setup_handlers but the first wrapper, closed over the old module, is kept
   - log: 2026-11-18T12:45:35Z @kj added
   - log: 2026-11-18T14:18:29Z @kj closed
+- [x] `DEF-ICONS-111-PYPROJECT-FOLDER` **Project folder gets Python package icon when unfolded** - MEDIUM; a folder holding its own pyproject.toml shows the Python package icon when unfolded in the tree browser and a plain folder when folded; cause: the unfolded manifest joins the listing and its project name matches the folder name; fix: match package folders by path beside the declaring manifest
+  - evidence: manifest-requests.spec.ts tree tests and probes show project folder plain folded and unfolded, declared package marked; final review round 2 SHIP; jest 272, pytest 40, Galata 152/152 at pin 29ed8be7
+  - related: ACC-PYPKG-89-PROJECT-ROOT
+  - repro: unfold a project folder that holds pyproject.toml declaring its own folder name: the row changes from plain folder to Python package icon
+  - test-tags: FUNCTIONAL
+  - root-cause: 2026-12-16T20:58:36Z @kj detectPythonPackages reads the manifest of every row in the unfolded listing and markSpecialFilesPass matches directory rows by name alone, so a folder holding its own manifest takes the PYPKG glyph
+  - log: 2026-12-16T20:58:36Z @kj added
+  - log: 2026-12-17T12:23:42Z @kj closed: fixed: package folders matched by path beside the declaring manifest; own-manifest project folder stays plain
+- [x] `DEF-ICONS-112-SRC-LAYOUT` **src-layout python package folder shows no Python package icon** - MEDIUM; a src-layout package folder such as src/my_project holding __init__.py shows the plain folder icon; cause: matching covers only paths beside the manifest and ignores where roots; fix: accept a folder holding __init__.py by listing annotation and parse src-layout roots
+  - evidence: src-layout tests for pyproject.toml and setup.py roots, flat dotted names, ancestor lookup and shallow discovery pass; final review round 2 SHIP; jest 272, pytest 40, Galata 152/152 at pin 29ed8be7
+  - related: ACC-PYPKG-90-MODULE-FOLDER, ACC-PYPKG-91-SRC-ROOT
+  - related: ACC-PYPKG-92-ANCESTOR-MANIFEST, ACC-PYPKG-93-SHALLOW-DISCOVERY
+  - repro: unfold a project with pyproject.toml where = ["src"] and src/my_project/__init__.py in the tree browser: src/my_project stays a plain folder
+  - test-tags: UNIT, FUNCTIONAL
+  - root-cause: 2026-12-17T08:18:11Z @kj path-scoped matching looks only beside the declaring manifest and does not use the top-level __init__.py marker or setuptools src roots
+  - log: 2026-12-17T08:18:11Z @kj added
+  - log: 2026-12-17T12:23:42Z @kj closed: fixed: module marker, src-layout roots, ancestor lookup and shallow discovery mark package folders
 
 ## Settings and icon groups `CONFIG`
 

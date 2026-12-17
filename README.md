@@ -25,7 +25,7 @@ This extension brings beautiful file type icons from the vscode-icons project di
 - Zero configuration required - just install and enjoy
 - Lightweight integration using Iconify's JSON icon format
 - Compatible with Jupytext - properly displays Python and Markdown icons for .py and .md notebook files; includes hotfix for jupytext 1.19.1 catch-all pattern bug that breaks standard file icons
-- Python package folder detection - folders declared in `pyproject.toml` or `setup.py` get a special Python package icon; a manifest is read only when the folder contains it
+- Python package folder detection - folders holding `__init__.py` (unless they hold their own `pyproject.toml` or `setup.py`), folders declared as packages by a `pyproject.toml` or `setup.py` in the folder or the nearest ancestor folder holding a manifest, and direct child folders of a declared package root below the manifest folder (unless they hold their own `pyproject.toml` or `setup.py`) get a special Python package icon; special names such as `src`, `lib`, `source`, test folders and virtualenvs keep their own glyphs
 - Fast in large folders - rows are painted once per screen frame, so a 5,000-file folder opens about as fast as it does without the extension
 - Symbolic link badges - a link to a file or folder carries a small square arrow badge on its row icon
 - Executable file badges - an optional group, off by default, that marks files with the execute bit
