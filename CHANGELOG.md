@@ -2,6 +2,12 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## [1.2.51] - 2026-12-20
+
+### Changed
+
+- The README carries a warning box above the Features section: this extension is planned to move into `jupyterlab_advanced_file_browser_extension`, because the two extensions overlap in code and functionality, and as of 2026 it does much more than set file icons
+
 ## [1.2.50] - 2026-12-17
 
 ### Fixed

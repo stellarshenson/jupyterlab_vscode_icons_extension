@@ -15,6 +15,9 @@ A shameless, unapologetic, and utterly brazen ripoff of the excellent VSCode fil
 
 This extension brings beautiful file type icons from the vscode-icons project directly into your JupyterLab file browser. We saw those pretty icons, we wanted them, and now you can have them too - no permission asked, no apologies given (well, we did use the MIT license, so it's all legally kosher)
 
+> [!WARNING]
+> This extension is planned to move into [jupyterlab_advanced_file_browser_extension](https://github.com/stellarshenson/jupyterlab_advanced_file_browser_extension), because the two extensions overlap in code and functionality. As of 2026 this extension does much more than set file icons: it also marks Python package folders, symbolic links and executable files, shows web page favicons and detailed tooltips on tabs, and adds Reload Page to the menu of web page tabs.
+
 ## Features
 
 ![VSCode Icons in JupyterLab](.resources/screenshot-icons.png)
