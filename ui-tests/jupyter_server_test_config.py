@@ -37,5 +37,10 @@ c.ContentsManager.allow_hidden = True
 # not installed, as in CI.
 c.GalaxaHubMotd.open_on_start = False
 
+# The workstation image starts its own login shell, whose welcome scripts ran for
+# over 13 s on a loaded machine. A 'cd' typed in the tab-tooltip spec waits for
+# them, and the spec's 15 s wait for the new directory ran out.
+c.ServerApp.terminado_settings = {"shell_command": ["bash", "--noprofile", "--norc"]}
+
 # Uncomment to set server log level to debug level
 # c.ServerApp.log_level = "DEBUG"

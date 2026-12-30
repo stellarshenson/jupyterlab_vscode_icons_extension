@@ -24,7 +24,10 @@ const readTooltip = async (
   label: string
 ): Promise<{ lines: string[]; activity: number }> => {
   await tabOf(page, label).hover();
-  await expect(tooltip(page)).toBeVisible({ timeout: 3000 });
+  // On a terminal tab the tooltip waits for the server to answer with the
+  // directory. Server and browser stalls of 2.5 s were logged on a loaded
+  // machine, and the tooltip showed as soon as they ended.
+  await expect(tooltip(page)).toBeVisible({ timeout: 15000 });
   const lines = await tooltip(page)
     .locator('.vscode-tab-tooltip-line')
     .allTextContents();

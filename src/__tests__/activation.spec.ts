@@ -9,9 +9,12 @@
 
 // JupyterLab's own packages resolve to their TypeScript sources in this
 // install, and pulling @jupyterlab/filebrowser in drags the whole component
-// tree through jest's transform. Only four values are needed at runtime - two
+// tree through jest's transform. Only five values are needed at runtime - three
 // tokens, the server-connection helper and the icon class - so they stand in
 // here and the plugin's own logic is what runs.
+jest.mock('@jupyterlab/codemirror', () => ({
+  IEditorLanguageRegistry: { name: 'IEditorLanguageRegistry' }
+}));
 jest.mock('@jupyterlab/settingregistry', () => ({
   ISettingRegistry: { name: 'ISettingRegistry' }
 }));
@@ -155,7 +158,7 @@ describe('activate without the optional services', () => {
   });
 
   it('declares every service optional, which is what makes null legal', () => {
-    expect(plugin.optional).toHaveLength(3);
+    expect(plugin.optional).toHaveLength(4);
     expect(plugin.requires ?? []).toHaveLength(0);
   });
 

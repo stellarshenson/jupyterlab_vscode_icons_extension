@@ -8,6 +8,9 @@
  * the boundary exact instead of a sleep that happens to be long enough.
  */
 
+jest.mock('@jupyterlab/codemirror', () => ({
+  IEditorLanguageRegistry: { name: 'IEditorLanguageRegistry' }
+}));
 jest.mock('@jupyterlab/settingregistry', () => ({
   ISettingRegistry: { name: 'ISettingRegistry' }
 }));

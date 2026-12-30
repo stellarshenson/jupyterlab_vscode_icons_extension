@@ -42,7 +42,9 @@ test('opening a 1,000-entry folder runs far fewer row passes than rows', async (
     }) as typeof window.getComputedStyle;
   });
   await page.filebrowser.openDirectory(dir);
-  await expect(page.locator('.jp-DirListing-item')).toHaveCount(ENTRIES);
+  await expect(page.locator('.jp-DirListing-item')).toHaveCount(ENTRIES, {
+    timeout: 60000
+  });
   await page.waitForTimeout(1000);
   const passes = await page.evaluate(() => (window as any).__panelStyleReads);
   expect(passes).toBeGreaterThan(0);

@@ -2,6 +2,7 @@ import {
   JupyterFrontEnd,
   JupyterFrontEndPlugin
 } from '@jupyterlab/application';
+import { IEditorLanguageRegistry } from '@jupyterlab/codemirror';
 import { PathExt, URLExt } from '@jupyterlab/coreutils';
 import { Contents, ServerConnection } from '@jupyterlab/services';
 import { ISettingRegistry } from '@jupyterlab/settingregistry';
@@ -679,7 +680,7 @@ const fileTypeConfigs: IFileTypeConfig[] = [
     group: 'enableConfigIcons'
   },
   {
-    extensions: ['.tf', '.tfvars', '.tfstate'],
+    extensions: ['.tf', '.tfvars', '.tfstate', '.tfstate.backup'],
     iconName: 'file-type-terraform',
     group: 'enableConfigIcons'
   },
@@ -751,12 +752,18 @@ const plugin: JupyterFrontEndPlugin<void> = {
   description:
     'Jupyterlab extension with a shameless rip-off of the vscode-icons into our beloved environment',
   autoStart: true,
-  optional: [ISettingRegistry, IDefaultFileBrowser, ITranslator],
+  optional: [
+    ISettingRegistry,
+    IDefaultFileBrowser,
+    ITranslator,
+    IEditorLanguageRegistry
+  ],
   activate: (
     app: JupyterFrontEnd,
     settingRegistry: ISettingRegistry | null,
     defaultFileBrowser: IDefaultFileBrowser | null,
-    translator: ITranslator | null
+    translator: ITranslator | null,
+    languages: IEditorLanguageRegistry | null
   ) => {
     const { docRegistry } = app;
     const trans = (translator ?? nullTranslator).load(
@@ -764,6 +771,17 @@ const plugin: JupyterFrontEndPlugin<void> = {
     );
 
     installTabTooltips(app);
+
+    // Terraform state files, their backups and their lock files are JSON. The
+    // editor picks its language by file name, and application/json is already
+    // registered, so they take an entry of their own that loads JSON's support.
+    languages?.addLanguage({
+      name: 'vscode-terraform-state',
+      displayName: trans.__('Terraform State'),
+      mime: 'application/x-vscode-terraform-state+json',
+      filename: /\.tfstate(\..+)?$/,
+      load: async () => (await languages.getLanguage('JSON'))!.support!
+    });
 
     // ACC-TABS-75..79: Reload Page on the menu of a web page tab. A web page
     // tab is a widget markFramePage recorded, whether it filled the icon slot
@@ -2946,8 +2964,13 @@ const plugin: JupyterFrontEndPlugin<void> = {
           // background: the drop-shadow ink fills the artwork's 1-2px gear
           // cutouts and paints them gray, and the owner adopted this icon
           // untouched from the makefile file type extension (DEF-ICONS-100).
+          // The Terraform icon is exempt too: on a dark panel its outline
+          // showed as a white rim (DEF-COLOUR-113).
           // Every other glyph keeps the measured decision below.
-          if (resolved.key === `registry:${MAKEFILE_TYPE}`) {
+          if (
+            resolved.key === `registry:${MAKEFILE_TYPE}` ||
+            resolved.key === 'registry:vscode-file-type-terraform'
+          ) {
             host.removeAttribute('data-vscode-row-outline');
           } else {
             if (!outlineByKey.has(outlineKey)) {
@@ -3245,6 +3268,22 @@ const plugin: JupyterFrontEndPlugin<void> = {
 
         registerFileType(fileTypeOptions);
       });
+
+      // .tfstate and .tfstate.backup open as .json files do. The registry keeps
+      // viewers, their order and the user's default viewer per type name, so a
+      // second type named json brings all three. The icon's own type cannot: it
+      // also claims .tf.
+      if (settings.enableConfigIcons) {
+        registerFileType({
+          name: 'json',
+          displayName: 'Terraform State',
+          extensions: ['.tfstate', '.tfstate.backup'],
+          fileFormat: 'text',
+          contentType: 'file',
+          mimeTypes: ['application/json'],
+          icon: createLabIcon('file-type-terraform')
+        });
+      }
 
       // Register Makefile with custom icon (document with gears, from text-x-makefile-svgrepo-com.svg).
       // The box is the tight one the makefile file type extension draws, which

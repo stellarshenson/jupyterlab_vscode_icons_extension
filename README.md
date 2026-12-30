@@ -25,6 +25,7 @@ This extension brings beautiful file type icons from the vscode-icons project di
 - File type icons for about 190 file extensions and names - the common languages, web, data, documentation and config files; a file with no mapping keeps its JupyterLab icon
 - One hexagon family for C, C++, Objective-C++, Rust, CUDA and Java, with C# on its own green hexagon; `.hh`, `.hxx`, `.h++`, `.cu`, `.cuh` and `.mm` are mapped too
 - Automatic icon detection based on file extensions and names
+- Terraform state files open as JSON - `.tfstate` and `.tfstate.backup` files use the JSON viewers, your default JSON viewer and JSON syntax highlighting
 - Zero configuration required - just install and enjoy
 - Lightweight integration using Iconify's JSON icon format
 - Compatible with Jupytext - properly displays Python and Markdown icons for .py and .md notebook files; includes hotfix for jupytext 1.19.1 catch-all pattern bug that breaks standard file icons
@@ -34,7 +35,7 @@ This extension brings beautiful file type icons from the vscode-icons project di
 - Executable file badges - an optional group, off by default, that marks files with the execute bit
 - Document tab icons matching the file browser - an open file carries the same glyph on its tab as on its row, including the files JupyterLab claims (.md, .py, .json, .yaml, .csv, images)
 - One icon per file whichever extensions are installed - where this extension has an icon for a file, it shows on the row and the tab even when another extension registered that file type with its own icon; the file type is left alone, so the other extension still opens the file
-- Readable on both themes - a tab glyph that cannot be seen against its tab is recoloured to clear 3:1 while keeping its internal colours distinct, and a file-browser glyph gets a thin outline; both are re-decided when the background changes
+- Readable on both themes - a tab glyph that cannot be seen against its tab is recoloured to clear 3:1 while keeping its internal colours distinct, and a file-browser glyph gets a thin outline, except the Makefile and Terraform icons; both are re-decided when the background changes
 - Web page tabs - a tab showing a web page in a frame (a jupyter-server-proxy service, for example) shows the favicon the page's server serves; when none loads it carries a globe: the brand colour for a page the lab or localhost serves, the accent colour for any other site. A tab opened with workspace-page:open keeps the icon it was given. Reload Page in the tab's right-click menu reloads the page without reloading the lab
 - No empty icon space on tabs - a tab without an icon shows its label at the left edge instead of after an empty icon box; a setting turns this off
 - Tab tooltip - keeping the pointer on a tab for 0.8 seconds shows its full name, the file path, page address or terminal working directory, shown relative to the workspace root and left out when the terminal sits outside it, the time of its last activity, and JupyterLab's own details such as Last Saved or Kernel; a right-click, a key press or leaving the tab hides it

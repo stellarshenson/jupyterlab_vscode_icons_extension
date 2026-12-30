@@ -229,6 +229,22 @@ Jest, the Playwright ui-tests and their output
   - log: 2026-11-03T04:35:17Z @kj added
   - log: 2026-11-03T09:35:35Z @kj closed
   - log: 2026-11-03T09:38:45Z @kj amended text "tab-page-icons.spec.ts:472 timed out in Galata utils.ts:200 before the test body, and the page showed the dialog `Directory not found: ""`; second full run, position 89 of 114; passed alone 2 of 2; a listing answered 404; cause under investigation; `ui-tests/tests/tab-page-icons.spec.ts`" -> "tab-page-icons.spec.ts:472 timed out in Galata utils.ts:200 before the test body, and the page showed the dialog `Directory not found: ""`; a root listing answered 404; cause: jupyter_server 2.21.1 listing race with Galata teardown deleting test folders; fix: serverFiles on; `ui-tests/playwright.config.js`"
+- [x] `DEF-TEST-114-FOLDER-WAIT` **Large folder test stops after 5 s on a loaded machine** - MINOR; large-folder.spec.ts waits 5 s for 1,000 rows, although the test says it does not check time; released 1.2.51 needs longer in 6 of 8 runs at load 245
+  - evidence: row wait 60 s, row pass checks unchanged; large-folder 6 of 6 and 4 of 4, full Galata 160 of 160 on the first run at load 212-251
+  - test-tags: E2E
+  - repro: run ui-tests/tests/large-folder.spec.ts --repeat-each=8 on a machine at load 200
+  - root-cause: 2026-12-29T23:37:25Z @kj toHaveCount without a timeout uses the 5000 ms default; the rows arrive in 2 to 13 s under load, the row pass count stays 6
+  - log: 2026-12-29T23:37:25Z @kj added
+  - log: 2026-12-29T23:37:36Z @kj edited test-tags added "E2E"
+  - log: 2026-12-30T02:32:14Z @kj closed
+- [x] `DEF-TEST-115-TERMINAL-TOOLTIP` **Terminal tooltip test sometimes finds no tooltip** - MINOR; tab-tooltip.spec.ts 'follows cd' finds no tooltip within 3 s after a hover, 3 of 12 runs on the new build and 1 of 12 on released 1.2.51; cause unknown, test or tooltip
+  - evidence: tooltip wait 15 s, test terminals run plain bash; follows cd 32 of 32 and 8 of 8, full Galata 160 of 160 on the first run at load 212-251
+  - root-cause: 2026-12-30T02:32:13Z @kj tooltip waits for the server to return the terminal directory; server or browser stalls of 2.5 s passed the 3 s limit; separately, slow login scripts delayed a typed cd past 15 s
+  - test-tags: E2E
+  - repro: run ui-tests/tests/tab-tooltip.spec.ts -g 'follows cd' --repeat-each=8 on a machine at load 200
+  - log: 2026-12-29T23:37:25Z @kj added
+  - log: 2026-12-29T23:37:38Z @kj edited test-tags added "E2E"
+  - log: 2026-12-30T02:32:14Z @kj closed
 
 ## Lint and static analysis `LINT`
 
@@ -1142,6 +1158,16 @@ Icon colours this project chooses itself, and their contrast against the panel a
   - log: 2026-10-18T14:28:52Z @kj closed: fixed: selected-row white variant; Galata regression test passes and fails when the rule is disabled; jest 143 green
   - log: 2026-10-23T06:32:17Z @kj coded LOG-UNREADABLE
   - log: 2026-10-23T06:32:53Z @kj renamed code "LOG-UNREADABLE" -> "LOG-SELECTED"
+- [x] `DEF-COLOUR-113-TERRAFORM-RIM` **White rim around Terraform row icons** - MINOR; on the dark Steel theme every .tf, .tfstate and .terraform.lock.hcl row shows the purple icon with a light rim; terraform.tfvars.example in the same folder shows it without; `src/index.ts`
+  - evidence: ui-tests/tests/file-browser-icons.spec.ts 'the terraform rows take no outline' fails before the fix and passes after it; Jest 272, pytest 40; reviewed SHIP in round 2, change not committed yet
+  - related: DEF-ICONS-100-MAKEFILE-SVG
+  - repro: dark Steel theme, jupyterlab_terraform_file_type_extension installed, open a folder with main.tf
+  - test-tags: E2E
+  - root-cause: 2026-12-29T19:57:48Z @kj the row painter draws this icon over the other extension's; #813cf3 measures below 3:1 on the panel, so markRowIcons adds four 0.5px drop-shadows in the text colour
+  - log: 2026-12-29T19:57:48Z @kj added
+  - log: 2026-12-29T19:58:20Z @kj fix workflow started: tmp/workflows/terraform-rim, run wf_41ef2979-657
+  - log: 2026-12-29T20:33:49Z @kj fix in the working tree; the new Galata test fails before it and passes after it; verifier and full suite moved to tmp/workflows/terraform-gates
+  - log: 2026-12-29T23:34:31Z @kj closed
 
 ## Symbolic link badges `LINK`
 

@@ -8,6 +8,9 @@
  * A failed call - the frontend-only install has no route - keeps them.
  */
 
+jest.mock('@jupyterlab/codemirror', () => ({
+  IEditorLanguageRegistry: { name: 'IEditorLanguageRegistry' }
+}));
 jest.mock('@jupyterlab/settingregistry', () => ({
   ISettingRegistry: { name: 'ISettingRegistry' }
 }));

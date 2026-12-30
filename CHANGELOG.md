@@ -2,6 +2,18 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## [1.2.52] - 2026-12-30
+
+### Added
+
+- `.tfstate` and `.tfstate.backup` files open as JSON files do: the same viewers in the same order, the user's default viewer for JSON, and JSON syntax highlighting in the editor; they show the Terraform icon
+- State backups with a number or other ending after `.tfstate` get JSON syntax highlighting in the editor
+
+### Fixed
+
+- Terraform icons in the file browser no longer carry a light rim on dark themes; the contrast outline skips them, as it skips the Makefile icon
+- Two load-sensitive integration tests wait longer for the listing and the terminal tooltip, and test terminals start a plain bash
+
 ## [1.2.51] - 2026-12-20
 
 ### Changed

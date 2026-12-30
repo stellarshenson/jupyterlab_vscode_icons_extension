@@ -328,6 +328,16 @@ Icon colours, theme variants and contrast against the backgrounds the icons sit 
   - log: 2026-10-15T16:06:49Z @kj added
   - log: 2026-10-15T16:06:54Z @kj closed
   - log: 2026-10-23T06:32:17Z @kj coded JOBLIB-COG
+- [x] `ACC-COLOUR-94-TERRAFORM-PLAIN` **Terraform rows show the icon without a rim** - LOW; a .tf, .tfvars, .tfstate, .tfstate.backup or .terraform.lock.hcl row shows the purple icon with no light edge around it, on every theme
+  - evidence: file-browser-icons.spec.ts 'the terraform rows take no outline' and terraform-state-json.spec.ts row test green, screenshot tmp/workflows/terraform-gates/after.png; reviewed SHIP in round 2, change not committed yet
+  - test-tags: E2E
+  - related: DEF-COLOUR-113-TERRAFORM-RIM
+  - test: install jupyterlab_terraform_file_type_extension, pin a dark panel, list main.tf; assert the row icon has no data-vscode-row-outline and no filter
+  - mechanism: 2026-12-29T19:59:46Z @kj markRowIcons exempts registry:vscode-file-type-terraform from the row contrast outline, as it does the Makefile icon
+  - log: 2026-12-29T19:59:46Z @kj added
+  - log: 2026-12-29T22:14:28Z @kj amended text "a .tf, .tfvars, .tfstate or .terraform.lock.hcl row shows the purple icon with no light edge around it, on every theme" -> "a .tf, .tfvars, .tfstate, .tfstate.backup or .terraform.lock.hcl row shows the purple icon with no light edge around it, on every theme"
+  - log: 2026-12-29T23:34:18Z @kj edited test-tags added "E2E"
+  - log: 2026-12-29T23:34:19Z @kj closed
 
 ## Python package folders `PYPKG`
 
@@ -939,4 +949,68 @@ How the python-package and executable facts reach the file browser
   - log: 2026-10-15T21:51:49Z @kj edited text "the file browser learns the python-package and executable facts from the directory listing it already fetches; this extension issues no request for the listing itself" -> "the symlink and executable facts ride the directory listing the browser already fetches; the python-package probe reads the manifest files directly, at most one read per present manifest plus one failed read per absent manifest per refresh, never a second directory listing"; test "watch the server log across two 10 s polls in a directory without manifests: only the browser own contents call appears" -> "watch the server log across two 10 s polls: the listing request is the browser own; only the two manifest reads come from this extension"
   - log: 2026-10-15T22:07:30Z @kj edited title "No auxiliary contents request" -> "No auxiliary directory listing request"
   - log: 2026-10-23T06:32:17Z @kj coded AUXILIARY-DIRECTORY
+
+## Syntax highlighting `SYNTAX`
+
+Language the file editor uses to colour a file
+
+- log: 2026-12-29T20:05:03Z @kj category created
+
+- [x] `ACC-SYNTAX-95-TF-TERRAFORM` **.tf opens with Terraform highlighting** - MEDIUM; a .tf file opened in the editor is coloured as Terraform when jupyterlab_terraform_file_type_extension is installed
+  - evidence: ui-tests/tests/terraform-state-json.spec.ts 'main.tf is highlighted as terraform' green; reviewed SHIP in round 2, change not committed yet
+  - test-tags: E2E
+  - test: open main.tf in the editor; assert the editor language is terraform
+  - mechanism: 2026-12-29T20:05:03Z @kj that extension registers the terraform language; this extension only registers the icon and leaves the language alone
+  - log: 2026-12-29T20:05:03Z @kj added
+  - log: 2026-12-29T23:34:20Z @kj edited test-tags added "E2E"
+  - log: 2026-12-29T23:34:21Z @kj closed
+- [x] `ACC-SYNTAX-96-TFSTATE-JSON` **.tfstate opens with JSON highlighting** - MEDIUM; a .tfstate file opened in the editor is coloured as JSON
+  - evidence: ui-tests/tests/terraform-state-json.spec.ts 'terraform.tfstate is highlighted as json' green, fails without the change; reviewed SHIP in round 2, change not committed yet
+  - test-tags: E2E
+  - test: open terraform.tfstate in the editor; assert the editor language is json
+  - mechanism: 2026-12-29T20:05:03Z @kj an entry in the editor language registry maps the file name to application/json; the editor picks the language by file name and never reads the file type's MIME type
+  - log: 2026-12-29T20:05:03Z @kj added
+  - log: 2026-12-29T23:34:21Z @kj edited test-tags added "E2E"
+  - log: 2026-12-29T23:34:22Z @kj closed
+- [x] `ACC-SYNTAX-97-BACKUP-JSON` **.tfstate.backup opens with JSON highlighting** - MEDIUM; a terraform.tfstate.backup file, and a numbered one such as terraform.tfstate.1778171534.backup, opened in the editor is coloured as JSON
+  - evidence: ui-tests/tests/terraform-state-json.spec.ts highlight tests for terraform.tfstate.backup and terraform.tfstate.1.backup green, both fail without the change; reviewed SHIP in round 2, change not committed yet
+  - test-tags: E2E
+  - test: open terraform.tfstate.backup and terraform.tfstate.1.backup in the editor; assert the editor language is json
+  - mechanism: 2026-12-29T20:05:04Z @kj the same registry entry as for .tfstate
+  - log: 2026-12-29T20:05:04Z @kj added
+  - log: 2026-12-29T23:34:24Z @kj edited test-tags added "E2E"
+  - log: 2026-12-29T23:34:26Z @kj closed
+
+## Opening files `OPEN`
+
+Which viewer a file opens in
+
+- log: 2026-12-29T20:07:04Z @kj category created
+
+- [x] `ACC-OPEN-98-TFSTATE-VIEWER` **.tfstate opens as a .json file** - HIGH; a double-click on a .tfstate file opens the viewer a .json file opens in, and Open With lists the same viewers in the same order as for .json
+  - evidence: ui-tests/tests/terraform-state-json.spec.ts 'terraform.tfstate opens in the viewers of a .json file' green, fails without the change; reviewed SHIP in round 2, change not committed yet
+  - test-tags: E2E
+  - test: compare the preferred viewers of terraform.tfstate and data.json, then open terraform.tfstate and assert the JSON tree is shown
+  - mechanism: 2026-12-29T22:14:24Z @kj state files are registered under the type name json; JupyterLab keeps viewers, their order and the user's default viewer per type name
+  - mechanism: 2026-12-29T20:07:04Z @kj a file type for state files registered with the JSON viewer as its factory
+  - log: 2026-12-29T20:07:04Z @kj added
+  - log: 2026-12-29T23:34:26Z @kj edited test-tags added "E2E"
+  - log: 2026-12-29T23:34:27Z @kj closed
+- [x] `ACC-OPEN-99-BACKUP-VIEWER` **.tfstate.backup opens as a .json file** - HIGH; a double-click on a .tfstate.backup file opens the viewer a .json file opens in, and Open With lists the same viewers in the same order as for .json
+  - evidence: ui-tests/tests/terraform-state-json.spec.ts 'terraform.tfstate.backup opens in the viewers of a .json file' green, fails without the change; reviewed SHIP in round 2, change not committed yet
+  - test-tags: E2E
+  - test: compare the preferred viewers of terraform.tfstate.backup and data.json, then open terraform.tfstate.backup and assert the JSON tree is shown
+  - mechanism: 2026-12-29T22:14:26Z @kj state files are registered under the type name json; JupyterLab keeps viewers, their order and the user's default viewer per type name
+  - mechanism: 2026-12-29T20:07:04Z @kj the same file type as for .tfstate
+  - log: 2026-12-29T20:07:04Z @kj added
+  - log: 2026-12-29T23:34:28Z @kj edited test-tags added "E2E"
+  - log: 2026-12-29T23:34:29Z @kj closed
+- [x] `ACC-OPEN-100-DEFAULT-VIEWER` **Edge: own default viewer for .json** - MEDIUM; when the user sets another default viewer for .json files, .tfstate and .tfstate.backup open in that viewer too
+  - evidence: default viewer check in both viewer tests of ui-tests/tests/terraform-state-json.spec.ts green, fails on the version before the review's change; reviewed SHIP in round 2, change not committed yet
+  - test-tags: E2E
+  - test: set the default viewer of json to Editor; assert the preferred viewers of terraform.tfstate and terraform.tfstate.backup equal those of data.json
+  - mechanism: 2026-12-29T22:14:27Z @kj state files are registered under the type name json; JupyterLab keeps viewers, their order and the user's default viewer per type name
+  - log: 2026-12-29T22:14:27Z @kj added
+  - log: 2026-12-29T23:34:29Z @kj edited test-tags added "E2E"
+  - log: 2026-12-29T23:34:30Z @kj closed
 

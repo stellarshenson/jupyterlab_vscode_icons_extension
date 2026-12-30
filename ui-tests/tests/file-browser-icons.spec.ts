@@ -798,3 +798,68 @@ test('the makefile rows keep the tight box and take no outline', async ({
   expect(rows.makefile.outline, JSON.stringify(rows)).toBe(false);
   expect(rows.mk.outline, JSON.stringify(rows)).toBe(false);
 });
+
+// DEF-COLOUR-113: the terraform file type extension owns these rows, so this
+// extension's icon is painted over its own, and #813cf3 is below the 3:1 bar
+// on the same pinned dark background. The .jar row is below the bar too and
+// keeps its outline, so the exemption is by icon, not by background.
+test('the terraform rows take no outline', async ({ page, tmpPath }) => {
+  await page.theme.setDarkTheme();
+  await page.waitForFunction(
+    () => document.body.getAttribute('data-jp-theme-light') === 'false',
+    undefined,
+    { timeout: 30000 }
+  );
+  await page.addStyleTag({
+    content:
+      '.jp-DirListing-content { background-color: rgb(51, 56, 64) !important; }'
+  });
+  const terraform = ['main.tf', 'terraform.tfstate', '.terraform.lock.hcl'];
+  const names = [...terraform, 'sample.jar'];
+  for (const name of names) {
+    await page.contents.uploadContent('x', 'text', `${tmpPath}/${name}`);
+  }
+  await page.evaluate(async () => {
+    const { commands } = (window as any).jupyterapp;
+    if (!commands.isToggled('filebrowser:toggle-hidden-files')) {
+      await commands.execute('filebrowser:toggle-hidden-files');
+    }
+  });
+  await page.filebrowser.openDirectory(tmpPath);
+  const readRows = () =>
+    page.evaluate(
+      (wanted: string[]) =>
+        wanted.map(name => {
+          const label = [
+            ...document.querySelectorAll('.jp-DirListing-itemText')
+          ].find(n => n.textContent!.trim() === name);
+          const host = label
+            ?.closest('.jp-DirListing-item')
+            ?.querySelector('.jp-DirListing-itemIcon');
+          return {
+            name,
+            painted: host?.getAttribute('data-vscode-row-icon') ?? null,
+            outline: host?.hasAttribute('data-vscode-row-outline') ?? null,
+            filter: host ? getComputedStyle(host).filter : null
+          };
+        }),
+      names
+    );
+  await expect
+    .poll(async () => (await readRows()).every(row => row.painted), {
+      timeout: 30000
+    })
+    .toBe(true);
+  await settleIcons(page);
+  const rows = await readRows();
+  expect(rows.slice(0, 3)).toEqual(
+    terraform.map(name => ({
+      name,
+      painted: 'registry:vscode-file-type-terraform',
+      outline: false,
+      filter: 'none'
+    }))
+  );
+  expect(rows[3].outline, JSON.stringify(rows)).toBe(true);
+  expect(rows[3].filter, JSON.stringify(rows)).toContain('drop-shadow');
+});
