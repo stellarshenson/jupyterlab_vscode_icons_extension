@@ -1799,39 +1799,45 @@ const plugin: JupyterFrontEndPlugin<void> = {
 
       // The link fact rides in the listing the file browser already fetched:
       // the server's contents manager marks every entry, so this pass reads
-      // model.items and never asks the server.
+      // the listing and never asks the server.
       const markSymlinkBadges = (): void => {
         if (!defaultFileBrowser) {
           return;
         }
-        const names = new Set<string>();
-        for (const item of defaultFileBrowser.model.items()) {
-          if ((item as IListedItem).symlink) {
-            names.add(item.name);
-          }
-        }
-        defaultFileBrowser.node
-          .querySelectorAll('.jp-DirListing-item')
-          .forEach(row => {
-            const name = row.querySelector(
-              '.jp-DirListing-itemText'
-            )?.textContent;
-            const host = row.querySelector('.jp-DirListing-itemIcon');
-            const existing = host?.querySelector('.vscode-symlink-badge');
-            if (name && names.has(name) && host) {
-              row.setAttribute('data-vscode-symlink', 'true');
-              if (!existing) {
-                const badge = document.createElement('span');
-                badge.className = 'vscode-symlink-badge';
-                badge.setAttribute('role', 'img');
-                badge.setAttribute('aria-label', trans.__('Symbolic link'));
-                host.appendChild(badge);
-              }
-            } else {
-              row.removeAttribute('data-vscode-symlink');
-              existing?.remove();
+        // A row node carries no path, so pair the default file browser's rows
+        // with its listing's sorted items in rendered order, as
+        // markSpecialFilesPass does. Matching by name took the badge from a
+        // same-named symlink in an unfolded child folder (DEF-LINK-116). With
+        // the counts unequal the pairing is unknown and no row is marked.
+        const listing = (
+          defaultFileBrowser as unknown as { listing?: DirListing }
+        ).listing;
+        const rows = Array.from(
+          defaultFileBrowser.node.querySelectorAll('.jp-DirListing-item')
+        );
+        const items = listing ? Array.from(listing.sortedItems()) : [];
+        const rowItems =
+          rows.length === items.length
+            ? new Map(rows.map((row, i) => [row, items[i] as IListedItem]))
+            : null;
+        rows.forEach(row => {
+          const isLink = rowItems?.get(row)?.symlink === true;
+          const host = row.querySelector('.jp-DirListing-itemIcon');
+          const existing = host?.querySelector('.vscode-symlink-badge');
+          if (isLink && host) {
+            row.setAttribute('data-vscode-symlink', 'true');
+            if (!existing) {
+              const badge = document.createElement('span');
+              badge.className = 'vscode-symlink-badge';
+              badge.setAttribute('role', 'img');
+              badge.setAttribute('aria-label', trans.__('Symbolic link'));
+              host.appendChild(badge);
             }
-          });
+          } else {
+            row.removeAttribute('data-vscode-symlink');
+            existing?.remove();
+          }
+        });
       };
       if (defaultFileBrowser) {
         // A path change swaps model.items for the new directory before either

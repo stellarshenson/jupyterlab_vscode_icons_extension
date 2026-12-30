@@ -1226,4 +1226,14 @@ Browser overlays identifying symbolic links
   - root-cause: 2026-11-13T18:17:43Z @kj DirEntry.is_file() raises OSError for a stat failure other than a missing target; the directory-wide except OSError then returns the model unflagged
   - log: 2026-11-13T18:17:43Z @kj added
   - log: 2026-11-13T18:23:30Z @kj closed
+- [x] `DEF-LINK-116-NAME-COLLISION` **Symlink badge painted on a same-named folder row in the unfolded tree** - MEDIUM; In the unfolded folder tree, a folder row takes the symlink badge when a symlink entry inside it has the same name; `delaval/cognitive-platform/cp-datascience/references` shows the badge on the folder row although the folder is not a link; collapsed, no badge; cause: `markSymlinkBadges` matches rows by name; `src/index.ts:1803`
+  - evidence: fixed in src/index.ts markSymlinkBadges: rows pair with listing.sortedItems() and only a symlink item's row is badged; manifest-requests.spec.ts:371 red on the 1.2.53 build then green; full Galata 161 passed; adversarial review round 1 SHIP, accepted, pin 880b3d4c
+  - related: ACC-LINK-101-NAME-COLLISION
+  - repro: open the advanced file browser tree at `delaval/cognitive-platform/cp-datascience`, expand `references` (holds the symlink `references` -> its own parent): both `references` rows show the link badge; collapse it: the folder row has none
+  - test-tags: UNIT, FUNCTIONAL
+  - root-cause: 2026-12-30T15:41:25Z @kj `markSymlinkBadges` collects symlink names from `defaultFileBrowser.model.items()`, which holds rows of unfolded child folders, and paints every `.jp-DirListing-item` row whose text matches a name, so the ancestor folder sharing a symlink entry name is badged too; `src/index.ts:1803-1835`
+  - log: 2026-12-30T15:41:25Z @kj added
+  - log: 2026-12-30T16:10:25Z @kj fix workflow started: tmp/workflows/symlink-badge-collision, run wf_ea99108a-f69
+  - log: 2026-12-30T16:38:28Z @kj workflow 1 wf_ea99108a-f69 SHIP: fail verify full gates, full Galata 161 passed, pin 880b3d4c; review workflow started: wf_0e23227a-5bd
+  - log: 2026-12-30T21:00:24Z @kj closed: fixed
 

@@ -933,6 +933,15 @@ Browser icon overlays for links to files and folders
   - log: 2026-10-17T16:08:13Z @kj edited evidence "symlink-badges.spec.ts 'a dot-named link keeps the badge out of the dotfile dim' asserts the row's computed opacity is 1 with the badge on it" -> "symlink-badges.spec.ts 'a dot-named link is dimmed like any dotfile' asserts each dot-named link row's computed opacity equals a plain dotfile's"
   - log: 2026-10-23T06:32:17Z @kj coded LINK-BADGE
   - log: 2026-10-23T06:32:50Z @kj renamed code "LINK-BADGE" -> "DIMMED-BADGE"
+- [x] `ACC-LINK-101-NAME-COLLISION` **Folder row with a same-named symlink inside takes no badge** - MEDIUM; a folder row that is not itself a symbolic link takes no symlink badge when an unfolded symlink entry inside it has the same name
+  - evidence: manifest-requests.spec.ts:371 tree test red on the 1.2.53 build and green after the fix; manifest-requests and symlink-badges 32 passed; full Galata 161 passed in three shards; adversarial review round 1 SHIP, accepted, at pin 880b3d4c
+  - mechanism: 2026-12-30T21:00:23Z @kj markSymlinkBadges pairs each rendered row with its listing.sortedItems() item by index, as markSpecialFilesPass does, and badges a row only when that item is a symlink; unequal counts clear every badge
+  - test-tags: E2E
+  - related: ACC-LINK-40-NO-BADGE
+  - test: unfold a folder holding a symlink named like the folder in the advanced tree browser: the folder row has no badge and the symlink row has one
+  - log: 2026-12-30T16:09:40Z @kj added
+  - log: 2026-12-30T21:00:23Z @kj edited test-tags added "E2E"
+  - log: 2026-12-30T21:00:23Z @kj closed: verified
 
 ## Browser metadata passes `META`
 

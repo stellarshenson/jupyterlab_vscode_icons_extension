@@ -1,5 +1,5 @@
 import { expect, test } from '@jupyterlab/galata';
-import { mkdir, utimes, writeFile } from 'fs/promises';
+import { mkdir, symlink, utimes, writeFile } from 'fs/promises';
 import { join } from 'path';
 
 // Python-package detection reads a manifest only when the directory listing
@@ -366,6 +366,36 @@ test('two folders sharing a basename at different depths only mark the declared 
   await expect
     .poll(() => markedPaths(page))
     .toEqual([`${tmpPath}/dup/holder/pkg`]);
+});
+
+test('a folder row takes no symlink badge from a same-named symlink inside it', async ({
+  page,
+  tmpPath
+}) => {
+  await requireTreeBrowser(page);
+  await mkdir(diskPath(`${tmpPath}/same/target`), { recursive: true });
+  await symlink('target', diskPath(`${tmpPath}/same/same`), 'dir');
+  await setUnfolding(page, false);
+  await page.filebrowser.openDirectory(tmpPath);
+  // Folded: the folder row is not a link and no child is rendered.
+  let folder = await rowAt(page, `${tmpPath}/same`);
+  await expect(folder.locator('.vscode-symlink-badge')).toHaveCount(0);
+  await expect(folder).not.toHaveAttribute('data-vscode-symlink');
+  await setUnfolding(page, true);
+  await page.filebrowser.openDirectory(tmpPath);
+  await unfold(page, `${tmpPath}/same`);
+  // The symlink child keeps its badge; the folder row beside it takes none
+  // (DEF-LINK-116).
+  const link = await rowAt(page, `${tmpPath}/same/same`);
+  await expect(link.locator('.vscode-symlink-badge')).toHaveCount(1);
+  folder = await rowAt(page, `${tmpPath}/same`);
+  await expect(folder.locator('.vscode-symlink-badge')).toHaveCount(0);
+  await expect(folder).not.toHaveAttribute('data-vscode-symlink');
+  // The flat listing badges the folder no more than the tree does.
+  await setUnfolding(page, false);
+  folder = await rowAt(page, `${tmpPath}/same`);
+  await expect(folder.locator('.vscode-symlink-badge')).toHaveCount(0);
+  await expect(folder).not.toHaveAttribute('data-vscode-symlink');
 });
 
 test('a dot or dotdot package entry does not mark the project folder or its parent', async ({

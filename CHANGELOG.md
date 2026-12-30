@@ -2,6 +2,12 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## [1.2.54] - 2026-12-30
+
+### Fixed
+
+- In the unfolded folder tree of the advanced file browser, a folder row no longer takes the symlink badge when a symlink entry inside it has the same name; a row carries the badge only when its own listing entry is a symlink
+
 ## [1.2.53] - 2026-12-30
 
 ### Changed
