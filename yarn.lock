@@ -2341,7 +2341,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@jupyterlab/codemirror@npm:^4.6.5":
+"@jupyterlab/codemirror@npm:^4.6.0, @jupyterlab/codemirror@npm:^4.6.5":
   version: 4.6.5
   resolution: "@jupyterlab/codemirror@npm:4.6.5"
   dependencies:
@@ -3555,6 +3555,7 @@ __metadata:
     "@jupyter/builder": ^1.2.0
     "@jupyter/eslint-plugin": ^1.4.0
     "@jupyterlab/application": ^4.6.0
+    "@jupyterlab/codemirror": ^4.6.0
     "@jupyterlab/coreutils": ^6.6.0
     "@jupyterlab/filebrowser": ^4.6.0
     "@jupyterlab/services": ^7.6.0

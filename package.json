@@ -1,6 +1,6 @@
 {
     "name": "@stellarshenson/jupyterlab-vscode-icons-extension",
-    "version": "1.2.51",
+    "version": "1.2.52",
     "description": "Jupyterlab extension with a shameless rip-off of the vscode-icons into our beloved environment",
     "keywords": [
         "jupyter",
@@ -59,6 +59,7 @@
     "dependencies": {
         "@iconify-json/vscode-icons": "^1.2.33",
         "@jupyterlab/application": "^4.6.0",
+        "@jupyterlab/codemirror": "^4.6.0",
         "@jupyterlab/coreutils": "^6.6.0",
         "@jupyterlab/filebrowser": "^4.6.0",
         "@jupyterlab/services": "^7.6.0",
