@@ -2,6 +2,12 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## [1.2.53] - 2026-12-30
+
+### Changed
+
+- No functional change; the code is the same as in 1.2.52
+
 ## [1.2.52] - 2026-12-30
 
 ### Added
